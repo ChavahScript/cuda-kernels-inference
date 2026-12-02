@@ -3,17 +3,134 @@
     flock /tmp/gpu-timing.lock uv run --group gpu python bench/attention_torch.py \
         --out results/attention-torch.json
 
-Not implemented yet (docs/PLAN.md M3).
+Same shapes, FLOP convention, warm-up (10) and iterations (50) as bench/bench_attention.cu.
+PyTorch picks the backend; it is read from the names of the CUDA kernels that one call launches
+and written into every row. Needs the `gpu` dependency group (torch with CUDA).
 """
 
 from __future__ import annotations
 
+import argparse
+import json
+import os
+import statistics
+import subprocess
 import sys
+import time
+
+BATCH, HEADS, DIM = 4, 16, 64
+SEQ_LENGTHS = (512, 1024, 2048, 4096)
+WARMUP, ITERS = 10, 50
+CLOCK_QUERY = (
+    "nvidia-smi --query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw --format=csv,noheader"
+)
+
+
+def shell(command: str) -> str:
+    return subprocess.run(command, shell=True, capture_output=True, text=True).stdout.strip()
+
+
+def percentile(sorted_ms: list[float], q: float) -> float:
+    """Same rule as bench_util.h: element at index round(q * (n - 1))."""
+    return sorted_ms[int(q * (len(sorted_ms) - 1) + 0.5)]
+
+
+def time_call(fn, torch) -> list[float]:
+    """CUDA events around one call each, after WARMUP untimed calls (SPEC 6)."""
+    for _ in range(WARMUP):
+        fn()
+    torch.cuda.synchronize()
+    starts = [torch.cuda.Event(enable_timing=True) for _ in range(ITERS)]
+    stops = [torch.cuda.Event(enable_timing=True) for _ in range(ITERS)]
+    for i in range(ITERS):
+        starts[i].record()
+        fn()
+        stops[i].record()
+    torch.cuda.synchronize()
+    return sorted(a.elapsed_time(b) for a, b in zip(starts, stops, strict=True))
+
+
+def backend_of(fn, torch) -> str:
+    """The attention kernel(s) PyTorch launched for one call, from the profiler."""
+    from torch.profiler import ProfilerActivity, profile
+
+    fn()
+    torch.cuda.synchronize()
+    with profile(activities=[ProfilerActivity.CUDA]) as prof:
+        fn()
+        torch.cuda.synchronize()
+    names = sorted({e.name for e in prof.events() if e.device_type.name == "CUDA"})
+    return "; ".join(names)
+
+
+def checked(q, k, v, causal: bool, torch, F) -> bool:
+    """One (batch, head) slice against the fp64 key, tolerance 3e-3 + 3e-3 |ref| (SPEC 5)."""
+    out = F.scaled_dot_product_attention(q[:1, :1], k[:1, :1], v[:1, :1], is_causal=causal)
+    ref = F.scaled_dot_product_attention(
+        q[:1, :1].double(), k[:1, :1].double(), v[:1, :1].double(), is_causal=causal
+    )
+    return bool(((out.double() - ref).abs() <= 3e-3 + 3e-3 * ref.abs()).all().item())
 
 
 def main() -> int:
-    print("not implemented yet", file=sys.stderr)
-    return 2
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+
+    import torch
+    import torch.nn.functional as F
+
+    clocks_before = shell(CLOCK_QUERY)
+    rows = []
+    gen = torch.Generator(device="cuda").manual_seed(1600)
+    for seq in SEQ_LENGTHS:
+        shape = (BATCH, HEADS, seq, DIM)
+        q, k, v = (
+            torch.randn(shape, device="cuda", dtype=torch.float16, generator=gen) for _ in range(3)
+        )
+        for causal in (0, 1):
+
+            def call(causal=causal, q=q, k=k, v=v):
+                return F.scaled_dot_product_attention(q, k, v, is_causal=bool(causal))
+
+            ok = checked(q, k, v, bool(causal), torch, F)
+            backend = backend_of(call, torch)
+            ms = time_call(call, torch)
+            flops = (2.0 if causal else 4.0) * BATCH * HEADS * seq * seq * DIM
+            median = statistics.median(ms)
+            row = {
+                "kernel": "attention",
+                "version": "torch_sdpa",
+                "dtype": "f16",
+                "shape": f"{BATCH}x{HEADS}x{seq}x{DIM}",
+                "causal": causal,
+                "median_ms": round(median, 6),
+                "p10_ms": round(percentile(ms, 0.1), 6),
+                "p90_ms": round(percentile(ms, 0.9), 6),
+                "iters": ITERS,
+                "l2_flushed": False,
+                "checked": ok,
+                "tflops": round(flops / (median * 1e-3) / 1e12, 4),
+                "backend": backend,
+            }
+            print(f"torch sdpa S={seq} causal {causal}: {row['tflops']:.3f} TFLOP/s ({backend})")
+            rows.append(row)
+
+    meta = {
+        "command": " ".join(sys.argv),
+        "git": os.environ.get("CK_GIT", "unknown"),
+        "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "gpu": torch.cuda.get_device_name(0),
+        "driver": shell("nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -n 1"),
+        "cuda": f"torch {torch.__version__}, CUDA {torch.version.cuda}",
+        "clocks_before": clocks_before,
+        "clocks_after": shell(CLOCK_QUERY),
+    }
+    with open(args.out, "w") as f:
+        json.dump({"meta": meta, "rows": rows}, f, indent=2)
+        f.write("\n")
+    print(f"wrote {args.out} ({len(rows)} rows)")
+    return 0
 
 
 if __name__ == "__main__":
