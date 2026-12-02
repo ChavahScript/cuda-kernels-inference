@@ -1,0 +1,68 @@
+# Build for one NVIDIA L4 (compute capability 8.9). See docs/SPEC.md section 12.
+cmake_minimum_required(VERSION 3.24)
+project(cuda_kernels_inference LANGUAGES CXX CUDA)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+  set(CMAKE_CUDA_ARCHITECTURES 89)
+endif()
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+find_package(CUDAToolkit REQUIRED)
+
+# Warnings are errors, on the host compiler and on nvcc.
+set(CK_HOST_WARNINGS -Wall -Wextra -Werror)
+set(CK_CUDA_FLAGS --Werror all-warnings -lineinfo)
+function(ck_warnings target)
+  target_compile_options(${target} PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:${CK_HOST_WARNINGS}>
+    $<$<COMPILE_LANGUAGE:CUDA>:${CK_CUDA_FLAGS}>
+    $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-Wall,-Wextra,-Werror>)
+endfunction()
+
+set(CK_SOURCES
+  kernels/reduce.cu
+  kernels/softmax.cu
+  kernels/layernorm.cu
+  kernels/gemm.cu
+  kernels/attention.cu)
+
+# Static library for the benchmarks and the CUDA tests.
+add_library(ck STATIC ${CK_SOURCES})
+target_include_directories(ck PUBLIC kernels)
+target_link_libraries(ck PUBLIC CUDA::cudart)
+ck_warnings(ck)
+
+# Shared library libck.so for the Python binding (py/ckernels.py, ctypes).
+add_library(ck_shared SHARED ${CK_SOURCES})
+set_target_properties(ck_shared PROPERTIES OUTPUT_NAME ck)
+target_include_directories(ck_shared PUBLIC kernels)
+target_link_libraries(ck_shared PUBLIC CUDA::cudart)
+ck_warnings(ck_shared)
+
+# Benchmarks (SPEC 6, 7). Executables land in build/bench/.
+foreach(name bandwidth reduction softmax layernorm gemm attention)
+  add_executable(bench_${name} bench/bench_${name}.cu)
+  target_link_libraries(bench_${name} PRIVATE ck CUDA::cublas)
+  target_include_directories(bench_${name} PRIVATE bench)
+  set_target_properties(bench_${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bench)
+  ck_warnings(bench_${name})
+endforeach()
+
+# CUDA tests (TESTING.md). Exit code 77 = no GPU or not implemented: reported as skipped.
+enable_testing()
+foreach(name reduce softmax layernorm gemm attention)
+  add_executable(test_${name} tests/cuda/test_${name}.cu)
+  target_link_libraries(test_${name} PRIVATE ck CUDA::cublas)
+  target_include_directories(test_${name} PRIVATE tests/cuda)
+  set_target_properties(test_${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+  ck_warnings(test_${name})
+  add_test(NAME test_${name} COMMAND test_${name})
+  set_tests_properties(test_${name} PROPERTIES SKIP_RETURN_CODE 77)
+endforeach()
