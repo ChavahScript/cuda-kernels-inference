@@ -125,7 +125,7 @@ struct Row {
   TimingStats t;
   bool l2_flushed = false;
   bool checked = false;
-  double gbps = NAN, pct_copy = NAN, tflops = NAN, pct_cublas = NAN;
+  double gbps = NAN, pct_copy = NAN, pct_read = NAN, tflops = NAN, pct_cublas = NAN;
 };
 
 // Collects rows and writes the JSON file of SPEC 10: a `meta` object (command, git commit
@@ -205,6 +205,7 @@ class ResultFile {
     };
     num("gbps", r.gbps, ", \"%s\": %.3f");
     num("pct_copy", r.pct_copy, ", \"%s\": %.2f");
+    num("pct_read", r.pct_read, ", \"%s\": %.2f");
     num("tflops", r.tflops, ", \"%s\": %.4f");
     num("pct_cublas", r.pct_cublas, ", \"%s\": %.2f");
     return s + "}";
@@ -215,22 +216,24 @@ class ResultFile {
   std::vector<std::pair<std::string, double>> extra_;
 };
 
-// The copy bandwidth (GB/s, copy kernel at 1 GiB) of bandwidth.json in `dir`, the 100 % of
-// SPEC 1-3 (SPEC 6: same results directory). Exits with a message if it is not there yet.
-inline double copy_bandwidth_gbps(const std::string& dir) {
+// The bandwidth (GB/s at 1 GiB) of `kernel` ("copy_kernel" or "read_kernel") in bandwidth.json
+// in `dir`: the 100 % of SPEC 1-3 (SPEC 6: same results directory). Exits with a message if the
+// row is not there yet.
+inline double bandwidth_gbps(const std::string& dir, const char* kernel) {
   std::ifstream file(dir + "bandwidth.json");
   std::string line;
   while (std::getline(file, line)) {
-    if (line.find("\"copy_kernel\"") == std::string::npos ||
+    if (line.find(std::string("\"") + kernel + "\"") == std::string::npos ||
         line.find("\"1GiB\"") == std::string::npos)
       continue;
     const size_t at = line.find("\"gbps\": ");
     if (at != std::string::npos) return std::atof(line.c_str() + at + 8);
   }
-  std::fprintf(stderr, "%sbandwidth.json has no copy_kernel 1GiB row: run bench_bandwidth first\n",
-               dir.c_str());
+  std::fprintf(stderr, "%sbandwidth.json has no %s 1GiB row: run bench_bandwidth first\n",
+               dir.c_str(), kernel);
   std::exit(1);
 }
+inline double copy_bandwidth_gbps(const std::string& dir) { return bandwidth_gbps(dir, "copy_kernel"); }
 
 // Up to `count` distinct row indices of [0, rows): the first, the last, then spread evenly.
 inline std::vector<int> sample_rows(int rows, int count) {

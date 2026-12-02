@@ -92,7 +92,7 @@ The summary lines go to `results/sanitizer.txt`.
 | # | Check | Pass |
 |---|---|---|
 | T7.1 | copy-kernel bandwidth at 1 GiB is within 20 % of `cudaMemcpy` D2D at 1 GiB | both recorded in `results/bandwidth.json`; a larger gap means the copy kernel is the wrong denominator and is investigated before any % of copy is reported |
-| T7.2 | no memory-bound kernel exceeds 105 % of copy bandwidth | if one does, the byte count or the cache flush is wrong; investigate, do not publish |
+| T7.2 | no memory-bound kernel exceeds 105 % of the bandwidth of its own kind of traffic: softmax and LayerNorm (read + write) of the copy kernel, the reduction (read only) of the read kernel of SPEC 7 (c) | if one does, the byte count or the cache flush is wrong; investigate, do not publish. (The reduction is also reported as % of copy; that figure can exceed 100 %, see SPEC 7.) |
 | T7.3 | every benchmark row's kernel output was checked once in the same process against the key of its test (cheap check at the benchmark shape, cuBLAS for GEMM) | the result file has `"checked": true` per row; a row with `false` is not shown in README |
 | T7.4 | clocks before and after are recorded | present in every `meta` |
 
