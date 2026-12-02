@@ -1,0 +1,16 @@
+private/
+build/
+models/
+.venv/
+*.onnx
+*.ncu-rep
+*.nsys-rep
+inference/out/
+*.wav
+*.flac
+*.mp3
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+.DS_Store
