@@ -1,0 +1,231 @@
+# Specification
+
+This file says what every part of the repository must do, what it is checked against and how every number is measured. [TESTING.md](TESTING.md) lists the checks; [PLAN.md](PLAN.md) the order of work and what is not done; [DATA.md](DATA.md) the model files. Section numbers never change: code, tests and results cite them.
+
+Conventions used everywhere:
+
+- `u32 = 2^-24` is the unit roundoff of fp32, `u16 = 2^-11` that of fp16.
+- All matrices are **row-major** and densely packed (leading dimension = number of columns) unless a section says otherwise.
+- `ref` means the answer key computed in **fp64** from the *same* fp16/fp32 inputs that the kernel received (inputs are generated in their final dtype first, then upcast for the key). A tolerance `atol + rtol·|ref|` is checked per element.
+- Random inputs come from a seeded generator named in the test. Seeds are fixed in [TESTING.md](TESTING.md); a test never re-rolls a seed after a failure.
+- The target is one NVIDIA L4 (Ada, compute capability 8.9, 24 GB), compiled for `sm_89` only.
+- An unmeasured number is `[X]`. A fact that a builder must confirm on the machine is marked `CHECK:`; the builder replaces it with what was found, in the same commit as the code that depends on it.
+
+## 0. The C API
+
+All kernels are reached through one C header, `kernels/ck.h`, so that the benchmark mains, the CUDA tests and the Python binding (`py/ckernels.py`, `ctypes`) call the same functions. Rules:
+
+- Every function takes **device pointers** and a `cudaStream_t` (passed as `void*`; `NULL` means the default stream) and returns an `int`: `0` on success, `CK_ERR_INVALID` (`-1`) for a bad argument (null pointer, a size `< 1` except where a section allows `0`), `CK_ERR_NOT_IMPLEMENTED` (`-2`) for a version that does not exist yet, or a positive `cudaError_t` from the launch.
+- Functions are asynchronous: they enqueue work and return. They do not allocate memory, except where a section says so, and never synchronise the device.
+- fp16 data is passed as `const void*` / `void*` holding IEEE binary16 (`__half`), so the header is plain C.
+- Every kernel must be correct for **any** size within the limits of its section, not only for multiples of a tile. Fast paths for aligned sizes are allowed if the general path stays and is tested.
+
+The library is built twice from the same sources: a static library for the C++ benchmarks and tests, and a shared library `libck.so` for `ctypes`.
+
+## 1. Reduction (sum, fp32)
+
+**Definition.** `ck_reduce_sum_f32(const float* x, int64_t n, float* out, void* workspace, size_t workspace_bytes, void* stream)` writes `out[0] = Σ_{i<n} x[i]` (one fp32 value in device memory). `n = 0` writes `0.0f`. `n` may be up to `2^31 − 1`. `ck_reduce_sum_f32_workspace_bytes(int64_t n)` returns the workspace size the call needs (may be 0); the caller allocates it once. The result must be deterministic: the same input and `n` give the same bits on every call (no floating-point `atomicAdd` on the final value; integer or per-block partials then a second pass are fine).
+
+**Dtypes.** Input fp32, accumulation fp32, output fp32.
+
+**Test shapes.** `n ∈ {0, 1, 2, 31, 32, 33, 255, 256, 257, 1000, 1023, 1024, 1025, 65537, 1 000 003, 2^24 + 3}`.
+
+**Inputs and answer key.** Three input classes:
+
+| Class | Values | Key | Check |
+|---|---|---|---|
+| `ones` | all `1.0f` | `n` | exact equality for `n ≤ 2^24` (every partial sum is an integer `≤ 2^24`, exact in fp32 in any order); for `n = 2^24 + 3`, see the tolerance paragraph |
+| `ints` | `x[i] = (i mod 7)` | `Σ (i mod 7)` | exact equality for `n ≤ 2^22` (sum `< 2^24`, so every partial sum is exact in any order); tolerance below for larger `n` |
+| `uniform` | uniform in `[-1, 1)`, seed per test | fp64 sum of the fp32 inputs | `|out − ref| ≤ 1e-5 · Σ|x_i| + 1e-30` |
+
+**Tolerance and why.** A summation in which each input passes through at most `d` fp32 additions has error at most `d · u32 · Σ|x_i|` (to first order). `1e-5 · Σ|x_i|` allows `d ≤ 167`, which covers a grid-stride loop of up to ~128 elements per thread followed by a tree over ≤ 2^20 partials; a design with longer per-thread loops must use pairwise or Kahan accumulation per thread, or the test sizes will show it. The `ones` and `ints` classes are exact on purpose: a random-sign sum hides a dropped or doubled element, these do not. For `n = 2^24 + 3` with `ones` the check is `|out − (2^24+3)| ≤ 4` (fp32 spacing at 2^24 is 2, two roundings allowed).
+
+**Benchmark shapes.** `n ∈ {2^24, 2^26, 2^28}` (64 MiB, 256 MiB, 1 GiB), `uniform`. Bytes moved = `4n` (the result is ignored). Metric: GB/s and % of copy bandwidth (section 7).
+
+## 2. Row softmax (fp32 and fp16 input, fp32 accumulate)
+
+**Definition.** For a `rows × cols` matrix `X`, `Y[r, c] = exp(X[r,c] − m_r) / Σ_j exp(X[r,j] − m_r)` with `m_r = max_j X[r,j]` (numerically stable form). Functions:
+
+- `ck_softmax_rows_f32(const float* x, float* y, int rows, int cols, void* stream)`
+- `ck_softmax_rows_f16(const void* x, void* y, int rows, int cols, void* stream)` — input and output fp16, all arithmetic (max, exp, sum, division) in fp32, one rounding to fp16 at the end.
+
+Limits: `1 ≤ rows ≤ 2^20`, `1 ≤ cols ≤ 65536`. `x` and `y` may not alias. Entries may be `-inf` as long as each row holds at least one finite value; such entries give exactly `0`. Rows of only `-inf`, NaN and `+inf` inputs are out of contract (not tested).
+
+**Test shapes** (`rows × cols`): `1×1, 1×7, 3×1000, 5×1023, 128×1024, 64×4097, 1×32768, 2×65536, 4096×128, 333×333`.
+
+**Inputs.** `normal`: N(0, 1). `large`: N(0, 1) plus `+1e4` on one random column per row for fp32 and N(0,1)·`8e3` clipped to ±6e4 for fp16 — any version without the max subtraction overflows to `inf`/NaN here. `masked`: `normal` with ~50 % of entries set to `-inf` (never all of a row). Seeds in TESTING.
+
+**Answer key.** PyTorch `torch.softmax(x.double(), dim=-1)` in the Python tests; an fp64 host loop in the CUDA tests. Both from the same inputs.
+
+**Tolerance and why.** fp32: `atol = 1e-6`, `rtol = 1e-5`. Each output is a quotient of an `exp` (CUDA `expf`, max error 2 ulp, or `__expf` if the builder chooses it and the test still passes) and a sum of `cols` positive terms whose relative error is at most `~cols·u32`; for `cols = 65536` with a tree sum the depth is ≤ 17, giving relative error `≲ 2e-6`; `1e-5` leaves a factor 5. fp16: `atol = 1e-4`, `rtol = 2e-3`: the final rounding alone is `≤ u16·|ref| ≈ 4.9e-4·|ref|`, the fp32 work adds `< 1e-5`. Also checked: every row of `Y` sums to `1` within `cols·u16 + 1e-3` (fp16) or `1e-5` (fp32) — catches a missing normalisation that per-element checks on tiny values can miss.
+
+**Benchmark shapes.** `8192×1024`, `8192×4096`, `2048×32768`, `65536×256`, both dtypes, `normal`. Bytes moved = `2·rows·cols·sizeof(dtype)` (read once, write once; a kernel that reads twice is still credited with the minimum, which is the honest way to compare). Metric: GB/s and % of copy bandwidth.
+
+## 3. LayerNorm forward (fp32 and fp16)
+
+**Definition.** Over the last dimension of a `rows × cols` matrix: `μ_r = (1/cols) Σ_j x[r,j]`, `σ²_r = (1/cols) Σ_j (x[r,j] − μ_r)²` (biased, as PyTorch), `y[r,c] = (x[r,c] − μ_r) / sqrt(σ²_r + eps) · γ[c] + β[c]`. Functions:
+
+- `ck_layernorm_f32(const float* x, const float* gamma, const float* beta, float* y, int rows, int cols, float eps, void* stream)`
+- `ck_layernorm_f16(const void* x, const void* gamma, const void* beta, void* y, int rows, int cols, float eps, void* stream)` — `x, γ, β, y` fp16; statistics and arithmetic in fp32; one rounding at the end.
+
+Limits: `1 ≤ rows ≤ 2^20`, `1 ≤ cols ≤ 65536`, `eps > 0` (tests use `1e-5`). The variance must be computed by two passes over the row or by Welford/Chan merging. The one-pass `E[x²] − E[x]²` formula is forbidden: the `offset` inputs below catch it.
+
+**Test shapes.** `1×1, 1×7, 3×1000, 5×1023, 128×768, 64×4097, 2×65536, 4096×128, 333×333`.
+
+**Inputs.** `normal`: x ~ N(0,1), γ ~ N(1, 0.1), β ~ N(0, 0.1). `offset`: x ~ 1000 + N(0,1) for fp32 and 100 + N(0,1) for fp16, same γ, β. `constant`: every x in a row equals 0.5 (σ² = 0). Every partial sum of 0.5s is exact in fp32 for `cols ≤ 65536`, so μ = 0.5 exactly, `x − μ = 0` and `y = β` exactly (fp32), or β exactly (fp16, since β is already fp16). Checked with exact equality.
+
+**Answer key.** `torch.nn.functional.layer_norm(x.double(), (cols,), γ.double(), β.double(), eps)` in Python; an fp64 two-pass host loop in the CUDA tests.
+
+**Tolerance and why.** fp32 `normal`: `atol = 1e-4`, `rtol = 1e-4`; the error of a two-pass fp32 computation is a few ulp of the normalised value (`~1e-6`). fp32 `offset`: `atol = 5e-3`, `rtol = 1e-3`: the mean of values near 1000 carries error of about `log2(cols)·u32·1000 ≈ 1e-3` in the worst realistic case, which divided by σ = 1 enters y directly; the forbidden one-pass formula errs by `≥ 0.0625/σ²` in the variance (fp32 spacing at 1e6) and fails this check by a wide margin. fp16 (both classes): `atol = 2e-3`, `rtol = 2e-3`: output rounding `≤ u16·|ref| ≈ 4.9e-4·|ref|` plus the fp32 work.
+
+**Benchmark shapes.** `8192×768`, `8192×1024`, `8192×4096`, `2048×16384`, both dtypes, `normal`. Bytes moved = `2·rows·cols·sizeof(dtype) + 2·cols·sizeof(dtype)` (x, y, γ, β). Metric: GB/s and % of copy bandwidth.
+
+## 4. GEMM ladder: C = A·B, fp16 inputs, fp32 accumulate
+
+**Definition.** `C[i,j] = Σ_k A[i,k]·B[k,j]`, `A` is `M×K` fp16, `B` is `K×N` fp16, `C` is `M×N` **fp32**, all row-major. No α/β (C is overwritten). One function with a version argument:
+
+`ck_gemm_f16f32(int version, const void* A, const void* B, float* C, int M, int N, int K, void* stream)`
+
+Limits: `1 ≤ M, N, K ≤ 16384`. Pointers are at least 256-byte aligned (cudaMalloc); sizes are arbitrary.
+
+| Version | Name | Must do | Must not do |
+|---|---|---|---|
+| 1 | `naive` | one thread per C element; loads from global memory; fp16→fp32 conversion, fp32 FMA | use shared memory |
+| 2 | `smem_tiled` | square tiles of A and B staged in shared memory (tile size a named constant, e.g. 32), one output per thread | register blocking |
+| 3 | `reg_blocked` | each thread computes a `TM×TN` block of C (e.g. 8×8) from shared tiles, accumulators in registers; block tile e.g. 128×128×8 or ×16 | tensor cores |
+| 4 | `tensor_core` | tensor cores: WMMA (`nvcuda::wmma`, 16×16×16, fp16 in, fp32 accumulate) or `mma.sync` PTX; shared-memory staging; edges handled by zero-filling partial tiles in shared memory | read outside A or B |
+
+Versions 1–3 compute products in fp32 (the product of two fp16 values is exact in fp32: 11 + 11 significant bits ≤ 24). Each version is its own `__global__` function in `kernels/gemm.cu`, written to be read: named tile constants, one comment per stage, no macros that hide indexing.
+
+**Test shapes** (`M×N×K`): `1×1×1, 16×16×16, 17×33×65, 64×64×8, 127×129×255, 256×256×256, 513×257×1023, 1000×1000×1000, 1×4096×4096, 4096×1×64, 2048×2048×2048`. Every version runs every shape.
+
+**Inputs and answer key.**
+
+| Class | Values | Key | Check |
+|---|---|---|---|
+| `small_int` | A, B entries uniform in `{-2,…,2}` (exact in fp16) | fp64 host loop | **exact equality** for `K ≤ 1024`: every partial sum is an integer of magnitude `≤ 4K ≤ 4096 < 2^24`, so any order of fp32 additions is exact. Catches every indexing, edge and tile-boundary error |
+| `uniform` | uniform in `[-1, 1)`, rounded to fp16 | fp64 host loop (shapes up to `1000³`) and cuBLAS (all shapes) | bound below |
+
+cuBLAS key: `cublasGemmEx` with `CUDA_R_16F` A and B, `CUDA_R_32F` C, `CUBLAS_COMPUTE_32F`, `CUBLAS_GEMM_DEFAULT`. Because cuBLAS is column-major, row-major `C = A·B` is computed as column-major `Cᵀ = Bᵀ·Aᵀ`: `cublasGemmEx(h, CUBLAS_OP_N, CUBLAS_OP_N, N, M, K, &one, B, CUDA_R_16F, N, A, CUDA_R_16F, K, &zero, C, CUDA_R_32F, N, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT)`. The test first checks cuBLAS itself against the fp64 key on the small shapes, so a wrong call cannot become the answer key.
+
+**Tolerance and why.** `uniform` against fp64: `|C − ref| ≤ γ · Σ_k |A[i,k]|·|B[k,j]|` with `γ = 2·K·2^-22`. Products are exact; only the K accumulations round. For fp32 accumulation the classical bound is `K·u32·Σ|a||b|`; tensor-core accumulation on this generation may align and truncate addends inside the MMA unit with fewer bits than IEEE fp32, so the bound is widened to `2^-22` per step and doubled. It is a rigorous bound, so a pass means "no element is worse than worst-case rounding", not "close to cuBLAS". Against cuBLAS the test also records (not checks) `max|C − C_cublas| / max|C_cublas|` into the test output, so the reader can see how close each version is.
+
+**Benchmark shapes.** Square `1024, 2048, 4096, 8192`, and `M=8192, N=8192, K=1024`, plus `4096×4096×4095` (not a multiple of any tile) for versions 3 and 4 and cuBLAS. Version 1 is timed only up to 4096 (it is slow; still timed, still reported). Metric: TFLOP/s = `2·M·N·K / t`, and **% of cuBLAS** = cuBLAS time / version time on the same shape in the same run.
+
+## 5. Attention forward: naive and fused (online softmax)
+
+**Definition.** Inputs `Q, K, V` of shape `[B, H, S, D]` fp16, contiguous, `D = 64`. Output `O` `[B, H, S, D]` fp16. For each batch `b` and head `h`: `P = softmax(scale · Q·Kᵀ + mask)` row-wise, `O = P·V`, with `scale = 1/sqrt(D) = 0.125`. If `causal = 1`, `mask[i, j] = -inf` for key index `j > i` (query `i`, both indexed `0…S−1`; queries and keys have the same length, so every row keeps at least the diagonal). Functions:
+
+- `ck_attention_naive_f16(const void* q, const void* k, const void* v, void* o, int B, int H, int S, int causal, float* workspace, void* stream)` — three steps: scores `scale·Q·Kᵀ` (+mask) written in fp32 to `workspace` `[B·H, S, S]`, row softmax in place (section 2's fp32 kernel may be reused), then `O = P·V` with fp32 accumulation, rounded to fp16. `ck_attention_naive_workspace_bytes(B, H, S)` = `4·B·H·S·S`.
+- `ck_attention_fused_f16(const void* q, const void* k, const void* v, void* o, int B, int H, int S, int causal, void* stream)` — one kernel, FlashAttention style: a thread block owns a tile of `Br` query rows of one `(b, h)`; it loops over tiles of `Bc` keys, keeps the running row maximum `m`, running denominator `ℓ` and an unnormalised fp32 output accumulator, rescales them by `exp(m_old − m_new)` when the maximum grows, and divides by `ℓ` once at the end. The `S×S` score matrix never exists in global memory. With `causal`, key tiles entirely above the diagonal are skipped (not computed and masked). Arithmetic for the scores and the accumulator is fp32; whether `P` is rounded to fp16 before `P·V` is the builder's choice and must be stated in a comment and in README (it affects the error, covered by the tolerance). Tensor cores are optional for this version (see PLAN, "Not done").
+
+Limits: `1 ≤ B·H ≤ 1024`, `1 ≤ S ≤ 8192`, `D = 64` only (a different `D` returns `CK_ERR_INVALID`). `S` need not be a multiple of `Br` or `Bc`.
+
+**Test shapes** (`B, H, S`), each with `causal ∈ {0, 1}`: `(1,1,1), (1,1,2), (1,2,17), (2,4,128), (1,3,200), (1,1,257), (2,8,1000), (1,2,2048)`.
+
+**Inputs.** `normal`: Q, K, V ~ N(0,1) rounded to fp16. `peaked`: Q, K ~ N(0, 3²) — large scores, so a missing max subtraction or a missing rescale overflows or drifts. Exact check: with `causal = 1`, row 0 of every head equals `V[b,h,0,:]` exactly (a softmax over one key is exactly 1).
+
+**Answer key.** Python: `torch.nn.functional.scaled_dot_product_attention(q.double(), k.double(), v.double(), is_causal=bool(causal))` (scale defaults to `1/sqrt(64)`); the same call on the fp16 tensors (PyTorch's own fp16 kernel) is recorded beside it for comparison, not used as the key. CUDA tests: an fp64 host loop for shapes with `B·H·S² ≤ 2^22`.
+
+**Tolerance and why.** `|O − ref| ≤ 3e-3 + 3e-3·|ref|` for both versions and both input classes. Each output is a convex combination of fp16 values of V, so `|ref| ≤ max|V|`. Error sources: the fp16 output rounding (`≤ u16·|ref| ≈ 4.9e-4·|ref|`), rounding `P` to fp16 if the builder does so (relative error `u16` on each weight, summing to at most `u16·max|V|` ≈ `4.9e-4·max|V|`, with max|V| ≈ 4.5 for N(0,1) at these sizes ⇒ `≤ 2.2e-3`), and fp32 work (`< 1e-5`). The sum of the bounds is below `3e-3 + 3e-3·|ref|`.
+
+**Benchmark shapes.** `B = 4, H = 16, D = 64`, `S ∈ {512, 1024, 2048, 4096}`, `causal ∈ {0, 1}`; naive up to `S = 4096` (workspace `4·64·4096² = 4 GiB` fits; if it does not, the row says so). FLOPs counted as `4·B·H·S²·D` for non-causal and `2·B·H·S²·D` for causal (the convention of the FlashAttention papers; the softmax is not counted). Metric: TFLOP/s. The same shapes are timed for `torch.nn.functional.scaled_dot_product_attention` on fp16 inputs (PyTorch picks its backend; the backend is recorded) as an outside reference.
+
+## 6. Benchmark method
+
+- **Timer.** CUDA events recorded on the kernel's stream immediately around one call. One event pair per iteration.
+- **Warm-up.** 10 calls, not timed. Then `N = 50` timed calls (GEMM v1 at 4096 and naive attention at S = 4096: `N = 10`). Reported: median, 10th and 90th percentile, in ms, and `N`.
+- **Caches.** Before every timed call of a memory-bound kernel (sections 1–3, 7) a 128 MiB buffer is written with `cudaMemsetAsync` on the same stream, outside the event pair, so the L2 (48 MB on the L4, `CHECK:` with `cudaDeviceProp::l2CacheSize`) does not hold the input. GEMM and attention are timed without the flush (they are compute-bound at the benchmark shapes and reuse inputs by design); the result files say which.
+- **Clocks.** Clocks are not locked (that needs root and changes the machine). Each result file records the SM and memory clock read by `nvidia-smi --query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw --format=csv` before and after the run, so throttling can be seen.
+- **Derived metrics.** GB/s = bytes moved (as defined in each section) / median time, with `1 GB = 1e9 bytes`. TFLOP/s = FLOPs / median time / 1e12. % of copy = kernel GB/s / copy-kernel GB/s of section 7 at its largest size in the same results directory. % of cuBLAS = cuBLAS median / version median, same run.
+- **Exclusivity.** Every timed or profiled run on the GPU host is wrapped as `flock /tmp/gpu-timing.lock <command>`.
+- **No tuning after the fact.** A configuration (tile sizes, block sizes) is chosen, committed, then timed. If it is changed after timing, the earlier numbers stay in the results history (git) and LOG says why.
+
+## 7. Copy bandwidth of this L4
+
+`bench/bench_bandwidth.cu` measures, for buffer sizes `64 MiB, 256 MiB, 1 GiB`: (a) `cudaMemcpyAsync` device-to-device, (b) a copy kernel reading and writing `float4` with a grid-stride loop. GB/s counts read + write: `2·bytes / t`. The **copy bandwidth** used as 100 % in sections 1–3 is (b) at 1 GiB. A datasheet number is never used as the denominator; README may quote the datasheet figure only next to the measured one, labelled as such.
+
+## 8. Profiling with Nsight Compute
+
+For each kernel version at one shape (reduction `2^26`; softmax and LayerNorm `8192×4096` fp16 and fp32; GEMM v1–v4 and cuBLAS at `4096³`; attention naive and fused at `B=4, H=16, S=2048`, causal 0) `scripts/profile.sh` runs `ncu` with `--section SpeedOfLight --section MemoryWorkloadAnalysis --section ComputeWorkloadAnalysis --section Occupancy --section LaunchStats` and exports CSV with `ncu --import <rep> --csv --page raw` to `results/ncu/<kernel>-<version>.csv`. A short `results/ncu/summary.json` (written by `scripts/ncu_summary.py`) keeps per kernel: duration, achieved DRAM throughput as % of peak, SM throughput %, achieved occupancy, registers per thread, shared memory per block, and for GEMM v4 the tensor-pipe utilisation (`CHECK:` exact metric name on this ncu version, e.g. `sm__pipe_tensor_op_hmma_cycles_active.avg.pct_of_peak_sustained_active`; find with `ncu --query-metrics`). The `.ncu-rep` files are not committed. If `ncu` cannot read counters (`ERR_NVGPUCTRPERM`), the builder may run it with `sudo` if that works without a password; driver settings are never changed and the machine is never rebooted; otherwise the failure is written to `results/ncu/FAILED.txt` and LOG.
+
+## 9. Kokoro-82M inference: CPU against GPU
+
+**What runs.** The Kokoro-82M text-to-speech model in ONNX form (files in [DATA.md](DATA.md)), fp32 model file, one voice (`af_heart`), speed 1.0, through ONNX Runtime from Python, on the GPU host only. Three providers, same ONNX Runtime package (`onnxruntime-gpu`, which also contains the CPU provider) and same model file:
+
+| Name | Provider | Settings |
+|---|---|---|
+| `cpu` | `CPUExecutionProvider` | `intra_op_num_threads = 4`, `inter_op_num_threads = 1`, graph optimisation `ORT_ENABLE_ALL` |
+| `cuda` | `CUDAExecutionProvider` (device 0), CPU fallback for unsupported nodes allowed and counted | same session options |
+| `trt` | `TensorrtExecutionProvider` with CUDA and CPU fallback, engine cache in `models/trt-cache/` | **time box: 60 minutes of work in total.** If it does not run correctly within the box, `results/inference-trt.json` records `{"status": "not completed", "reason": …}` and the README row says so |
+
+**Inputs.** The model input is phoneme token ids, not text. Text-to-phoneme conversion (G2P) is done **once**, outside every timed path, by `inference/g2p.py` (package `misaki[en]`, installed only for this step with `uv run --with "misaki[en]"`; `CHECK:` that it installs from PyPI on the GPU host. It may use espeak-ng through the pip package `espeakng-loader`, which is allowed; an espeak-ng from apt is not. If G2P cannot be installed from PyPI, the builder records it and stops at the G2P step of M5). The phoneme strings are committed in `inference/texts.json`, so CPU and GPU runs see identical tokens. Tokenisation maps each phoneme character to an id with the vocabulary of the model's `config.json` / `tokenizer.json`, drops characters not in the vocabulary (counted and reported), and pads with id `0` at both ends; at most 510 ids per call. The style vector is row `len(ids_without_padding)` of the voice array (`[510, 1, 256]` float32, `CHECK:` shape). Input names and dtypes of the graph are `CHECK:` (expected `input_ids` int64 `[1, L]`, `style` float32 `[1, 256]`, `speed` float32 `[1]`; output `waveform` float32, 24 000 Hz); the builder records the real ones in DATA.md.
+
+**Text set** (`inference/texts.json`, fixed now, written for this repository):
+
+- `short` (one sentence): "The quick test sentence checks how fast the first sound arrives."
+- `medium` (three sentences): "Graphics processors run thousands of threads at once. A speech model turns a line of text into sound in a single pass. This sentence is here to make the clip a few seconds longer."
+- `long` (eight sentences): "Text to speech is a common job for a small GPU. The model reads phonemes, predicts how long each one should last, and then builds a waveform from that plan. On a processor the same work runs on a handful of cores. On a graphics card it spreads across many more. Whether that is faster depends on how much of the model fits the card's strengths. Short clips may be dominated by fixed costs, such as copying data and launching work. Longer clips give the card more to do at once. This paragraph exists to measure the difference."
+
+**Chunking.** Each text is split at sentence ends (`.`, `!`, `?` followed by a space or the end). Each sentence is one model call, run in order. The waveform of a text is the concatenation of its sentence waveforms.
+
+**Metrics** (per provider and text):
+
+- **Time to first audio (TTFA)**: wall time from the start of the first sentence's `session.run` (inputs already tokenised, as numpy arrays on the host) to the return of its waveform as a numpy array. Host-to-device and device-to-host copies are included.
+- **Wall time**: the same, to the return of the last sentence.
+- **Audio seconds** = total samples / 24 000.
+- **Real-time factor (RTF)** = wall time / audio seconds (below 1 is faster than real time).
+- **Audio seconds per wall-clock second** = 1 / RTF.
+- **Dollars per hour of audio** = `0.8048 / (audio seconds per wall-clock second)`. `$0.8048` is the on-demand price per hour of the g6.xlarge instance (1 × L4, 4 vCPUs, 16 GB) in us-east-1, recorded on 2026-12-01; prices change. The CPU rows use the same price, because the CPU run uses the same instance's 4 vCPUs; a cheaper CPU-only instance would change the CPU figure, and README says so. Single stream, batch 1, no concurrent requests: this is a latency set-up, not a throughput-optimised one.
+- **Cold start** (recorded, not in the table): session creation time and the first call's time, for each provider (it matters most for `trt`, which builds an engine).
+
+**Protocol.** Session created once per provider. 3 untimed runs of the whole text set, then 10 timed runs; each metric is the median over the 10, with min and max beside it. `time.perf_counter()`. Runs are wrapped in `flock /tmp/gpu-timing.lock` (the CPU run too, so another agent's GPU work does not steal host CPU). The script records ONNX Runtime version, providers actually assigned (`session.get_providers()`), and how many graph nodes fell back to CPU (from ORT verbose logs, `CHECK:` how; if not obtainable, `[X]`).
+
+**Output check (no speed-up from wrong output).** `inference/check.py` compares, per text, the `cuda` (and `trt` if it ran) waveform with the `cpu` waveform from the same tokens:
+
+1. **Determinism first.** Two `cpu` runs are compared. If they are bitwise equal, the model is deterministic and rule A applies; if not, the model contains random operations (the vocoder's noise source can), rule B applies. The script records which, and the names of any `Random*` operators found in the graph.
+2. **Rule A (deterministic).** Sample counts equal, and signal-to-error ratio `10·log10(Σ cpu² / Σ (gpu − cpu)²) ≥ 30 dB`.
+3. **Rule B (random ops).** Sample counts equal, and the mean absolute difference of log-mel spectrograms (80 mel bands, 1024-point FFT, hop 256, `20·log10(max(mag, 1e-5))`) between `gpu` and `cpu` is at most `1.5 ×` the same distance between the two `cpu` runs `+ 0.1 dB`.
+4. Sample counts are compared exactly because they follow from the predicted durations; if they differ, the check fails and the speed numbers for that provider are reported as **not valid** in README.
+
+Why these numbers: 30 dB SNR means the error carries a thousandth of the signal's energy — floating-point reordering on a GPU typically gives far more (`[X]` measured), a wrong kernel or a wrong precision path far less. Rule B compares GPU-vs-CPU to the model's own run-to-run spread, so it does not pass a GPU path that is noisier than the model's own randomness. The thresholds are fixed here, before any run, and are not changed after seeing results.
+
+Audio files are written to `inference/out/` (git-ignored) for listening; they are not committed.
+
+## 10. Results files and the commands that write them
+
+Every result file is JSON with a `meta` object: `command` (the exact command line), `git` (short commit of the Mac repository that was copied to the host, passed in by the script), `date` (UTC, ISO 8601), `gpu`, `driver`, `cuda` (nvcc version), `clocks_before`, `clocks_after` (section 6), and `rows`. The commit is taken from the environment variable `CK_GIT` (the GPU host copy has no `.git`; `scripts/bench_all.sh` is started as `CK_GIT=$(git rev-parse --short HEAD)` from the Mac side). Each kernel row has the keys `kernel` (`copy_kernel`, `memcpy`, `reduce_sum`, `softmax`, `layernorm`, `gemm`, `attention`), `version` (`v1_naive`, `v2_smem_tiled`, `v3_reg_blocked`, `v4_tensor_core`, `cublas`, `naive`, `fused`, `torch_sdpa`; absent for single-version kernels), `dtype` (`f32`, `f16`, `f16f32`), `shape` (a string: `n` for the reduction, `rowsxcols`, `MxNxK`, `BxHxSxD`, or `64MiB`/`256MiB`/`1GiB`), `causal` (attention only, 0 or 1), `median_ms`, `p10_ms`, `p90_ms`, `iters`, `l2_flushed`, `checked` (TESTING T7.3), and the derived `gbps`, `pct_copy`, `tflops`, `pct_cublas` that apply. Each inference file has `status` (`ok` or `not completed`), `providers_used`, `ort_version`, `cold_start`, and one row per text with `text`, `sentences`, `tokens_sha256`, `ttfa_ms`, `wall_s`, `audio_s`, `rtf`, `audio_s_per_s`, `usd_per_audio_hour` (medians) and their min and max. `results/inference-check.json` has `rule` (`A` or `B`), `random_ops`, and `providers: {name: {valid, per_text: [...]}}`.
+
+| File | Written by | Section |
+|---|---|---|
+| `results/env.json` | `scripts/env.sh > results/env.json` | GPU, driver, CUDA, CPU model, `l2CacheSize`, ORT and torch versions |
+| `results/bandwidth.json` | `flock /tmp/gpu-timing.lock build/bench/bench_bandwidth --out results/bandwidth.json` | 7 |
+| `results/reduction.json` | `flock … build/bench/bench_reduction --out results/reduction.json` | 1 |
+| `results/softmax.json` | `flock … build/bench/bench_softmax --out results/softmax.json` | 2 |
+| `results/layernorm.json` | `flock … build/bench/bench_layernorm --out results/layernorm.json` | 3 |
+| `results/gemm.json` | `flock … build/bench/bench_gemm --out results/gemm.json` | 4 |
+| `results/attention.json` | `flock … build/bench/bench_attention --out results/attention.json` | 5 |
+| `results/attention-torch.json` | `flock … uv run python bench/attention_torch.py --out results/attention-torch.json` | 5 |
+| `results/tests-cuda.txt` | `ctest --test-dir build --output-on-failure 2>&1 \| tail -n 40 > results/tests-cuda.txt` | TESTING |
+| `results/tests-python.txt` | `uv run pytest -q 2>&1 \| tail -n 40 > results/tests-python.txt` | TESTING |
+| `results/sanitizer.txt` | `scripts/sanitize.sh > results/sanitizer.txt` | TESTING 6 |
+| `results/ncu/<kernel>-<version>.csv`, `results/ncu/summary.json` | `flock … scripts/profile.sh` | 8 |
+| `results/inference-cpu.json` | `flock … uv run python -m inference.run --provider cpu --out results/inference-cpu.json` | 9 |
+| `results/inference-cuda.json` | `flock … uv run python -m inference.run --provider cuda --out results/inference-cuda.json` | 9 |
+| `results/inference-trt.json` | `flock … uv run python -m inference.run --provider trt --out results/inference-trt.json` | 9 |
+| `results/inference-check.json` | `uv run python -m inference.check --out results/inference-check.json` | 9 |
+| README results table | `uv run --no-project --python 3.13 scripts/results.py --write README.md` | 11 |
+
+`scripts/bench_all.sh` runs the benchmark rows in this order on the GPU host. Results are copied back to the Mac with rsync and committed on the Mac.
+
+## 11. README numbers
+
+README holds one results table between the lines `<!-- results:begin -->` and `<!-- results:end -->`. It is generated by `scripts/results.py` from `results/*.json`; a value whose file or row is missing is `[X]`. Nobody edits it by hand. `scripts/results.py --check README.md` exits non-zero if the table in README differs from what the files produce; CI runs it. Any number elsewhere in README or `docs/` must be in a results file and cite it.
+
+## 12. Build
+
+CMake ≥ 3.24, languages CXX and CUDA, `CMAKE_CUDA_ARCHITECTURES 89`, C++17 / CUDA 17, `-lineinfo` (for ncu source view). Warnings are errors: host `-Wall -Wextra -Werror`, device `--Werror all-warnings`. Targets: `ck` (static), `ck_shared` (`libck.so`), `bench_bandwidth`, `bench_reduction`, `bench_softmax`, `bench_layernorm`, `bench_gemm`, `bench_attention`, and one test executable per family `test_<family>` registered with CTest. Tests that need a GPU and find none exit with code 77, which CTest reports as skipped. CI (no GPU) only compiles (section 13).
+
+## 13. Continuous integration
+
+`.github/workflows/ci.yml`: (a) `python` job on ubuntu-latest: `uv sync --group dev`, `ruff check`, `ruff format --check`, `pytest -m "not gpu"`, `scripts/results.py --check README.md`. (b) `cuda-build` job in the container `nvidia/cuda:13.0.0-devel-ubuntu24.04` (`CHECK:` that the tag exists; use the closest 13.x devel tag for Ubuntu 24.04 otherwise): install cmake and ninja with apt, configure, build every target. CI has no GPU: no kernel runs there, and README says so.

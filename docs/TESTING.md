@@ -1,0 +1,144 @@
+# Tests
+
+Every test has a number, cites the [SPEC](SPEC.md) section it checks, and gets its expected values from SPEC, never from a run of the code. Changing an expected value or a tolerance needs a derivation from SPEC, in its own commit, with the reason. Seeds are fixed below and never re-rolled after a failure.
+
+Two harnesses run the same checks from two sides:
+
+- **CUDA tests** (`tests/cuda/test_<family>.cu`, a small assert framework in `tests/cuda/check.h`, registered with CTest): fp64 host keys, cuBLAS for GEMM. Run: `ctest --test-dir build --output-on-failure`.
+- **Python tests** (`tests/py/`, pytest, marker `gpu` for anything that needs CUDA): PyTorch keys through the `ctypes` binding `py/ckernels.py`. Run: `uv run pytest -q` on the GPU host, `uv run pytest -q -m "not gpu"` anywhere.
+
+A test that needs a GPU and finds none is **skipped** (CTest exit code 77, pytest `skip`), never passed.
+
+Seeds: inputs for test `Tn.m` use seed `1000·n + m` (CUDA: `std::mt19937_64`, Python: `torch.Generator().manual_seed`). The two harnesses therefore draw different numbers from the same distributions; that is intended.
+
+## 1. Reduction (SPEC 1)
+
+| # | Check | Shapes | Pass |
+|---|---|---|---|
+| T1.1 | `ones` | all SPEC 1 test sizes | `out == n` for `n ≤ 2^24`; `|out − n| ≤ 4` for `2^24 + 3` |
+| T1.2 | `ints` (`i mod 7`) | sizes ≤ 2^22 | exact |
+| T1.3 | `uniform` | all sizes | `|out − ref| ≤ 1e-5·Σ|x| + 1e-30` |
+| T1.4 | `n = 0` | — | `out == 0.0f` |
+| T1.5 | determinism | `n = 1 000 003`, `uniform` | 5 calls give the same bits |
+| T1.6 | bad arguments | null pointer, `n < 0` | returns `CK_ERR_INVALID`, writes nothing |
+| T1.7 (py) | `uniform` against `torch.sum(x.double())` | `n ∈ {1, 1025, 1 000 003}` | as T1.3 |
+
+## 2. Row softmax (SPEC 2)
+
+| # | Check | Shapes | Pass |
+|---|---|---|---|
+| T2.1 | fp32 `normal` | all SPEC 2 shapes | `atol 1e-6, rtol 1e-5`; each row sums to 1 within `1e-5` |
+| T2.2 | fp32 `large` | all shapes | as T2.1; no `inf`/NaN in output |
+| T2.3 | fp32 `masked` | all shapes with `cols ≥ 2` | as T2.1; masked entries exactly `0` |
+| T2.4 | fp16 `normal`, `large`, `masked` | all shapes | `atol 1e-4, rtol 2e-3`; row sum within `cols·2^-11 + 1e-3` |
+| T2.5 (py) | fp32 and fp16 against `torch.softmax(x.double(), -1)` | `3×1000, 64×4097, 2×65536` | as T2.1 / T2.4 |
+| T2.6 | bad arguments | `rows = 0`, `cols = 65537` | `CK_ERR_INVALID` |
+
+## 3. LayerNorm (SPEC 3)
+
+| # | Check | Shapes | Pass |
+|---|---|---|---|
+| T3.1 | fp32 `normal` | all SPEC 3 shapes | `atol 1e-4, rtol 1e-4` |
+| T3.2 | fp32 `offset` (1000 + N(0,1)) | all shapes with `cols ≥ 2` | `atol 5e-3, rtol 1e-3` (fails the one-pass variance) |
+| T3.3 | `constant` rows (0.5) | `1×7, 64×4097` | `y == β` exactly |
+| T3.4 | fp16 `normal` and `offset` (100 + N(0,1)) | all shapes | `atol 2e-3, rtol 2e-3` |
+| T3.5 (py) | fp32 and fp16 against `F.layer_norm` in fp64 | `128×768, 64×4097` | as T3.1 / T3.4 |
+| T3.6 | bad arguments | `eps ≤ 0`, `cols = 0` | `CK_ERR_INVALID` |
+
+## 4. GEMM ladder (SPEC 4)
+
+Each row runs for **every version 1–4**.
+
+| # | Check | Shapes | Pass |
+|---|---|---|---|
+| T4.0 | the cuBLAS key itself | `17×33×65, 127×129×255, 256³` `uniform` | cuBLAS within the SPEC 4 bound of the fp64 key (so a wrong `cublasGemmEx` call cannot become the answer key) |
+| T4.1 | `small_int` | all SPEC 4 shapes with `K ≤ 1024` | exact equality with fp64 key |
+| T4.2 | `uniform` against fp64 key | shapes up to `1000³` | `|C − ref| ≤ 2·K·2^-22·Σ_k|a||b|` per element |
+| T4.3 | `uniform` against cuBLAS | `2048³, 1×4096×4096, 4096×1×64` | same bound, with `Σ|a||b|` computed as `cublasGemmEx` on `|A|` and `|B|` (an fp64 host loop is too slow at these sizes; fp32 rounding of a bound is negligible); `max|C − C_cublas|/max|C_cublas|` printed |
+| T4.4 | no out-of-bounds writes | `17×33×65` | C allocated with 4 KiB guard bands filled with NaN; guards unchanged |
+| T4.5 | version 4 uses tensor cores | `4096³` | ncu tensor-pipe metric of SPEC 8 `> 0` (run by `scripts/profile.sh`, recorded in `results/ncu/summary.json`; this is a profiling check, not a CTest) |
+| T4.6 (py) | every version against `(A.double() @ B.double())` | `127×129×255, 513×257×1023` | as T4.2 |
+| T4.7 | bad arguments | version 0 and 5, `M = 0` | `CK_ERR_INVALID` |
+
+## 5. Attention (SPEC 5)
+
+Each row runs for **naive and fused**, `causal ∈ {0, 1}`.
+
+| # | Check | Shapes | Pass |
+|---|---|---|---|
+| T5.1 | `normal` against fp64 host key | SPEC 5 shapes with `B·H·S² ≤ 2^22` | `atol 3e-3, rtol 3e-3` |
+| T5.2 | `peaked` | same | same; no `inf`/NaN |
+| T5.3 | causal row 0 equals V row 0 | all SPEC 5 shapes, `causal = 1` | exact (bitwise fp16) |
+| T5.4 | naive and fused agree | `(2,8,1000), (1,2,2048)` | `|O_fused − O_naive| ≤ 3e-3 + 3e-3·|O_naive|` |
+| T5.5 (py) | against `F.scaled_dot_product_attention` on `.double()` inputs | `(2,4,128), (1,3,200), (2,8,1000)` | `atol 3e-3, rtol 3e-3`; PyTorch's fp16 result's error printed for comparison |
+| T5.6 | `D ≠ 64`, `S = 0` | — | `CK_ERR_INVALID` |
+| T5.7 | causal skips whole tiles | `(1,1,2048)` | fused causal time `< 0.75 ×` fused non-causal time (a profile-free check that the upper tiles are skipped, not just masked; run in the benchmark, recorded, not a CTest) |
+
+## 6. Memory and race checks (SPEC 1–5)
+
+`scripts/sanitize.sh` runs the CUDA test executables in a small-shape mode (`CK_TEST_SMALL=1`: shapes with every dimension ≤ 257, which still include sizes that are not multiples of any tile) under:
+
+| # | Tool | On | Pass |
+|---|---|---|---|
+| T6.1 | `compute-sanitizer --tool memcheck --leak-check full` | every `test_<family>` | `ERROR SUMMARY: 0 errors` |
+| T6.2 | `compute-sanitizer --tool racecheck` | every `test_<family>` | `0 hazards` |
+| T6.3 | `compute-sanitizer --tool initcheck` | `test_gemm`, `test_attention` | `0 errors` |
+| T6.4 | `compute-sanitizer --tool synccheck` | every `test_<family>` | `0 errors` |
+
+The summary lines go to `results/sanitizer.txt`.
+
+## 7. Benchmark sanity (SPEC 6–7)
+
+| # | Check | Pass |
+|---|---|---|
+| T7.1 | copy-kernel bandwidth at 1 GiB is within 20 % of `cudaMemcpy` D2D at 1 GiB | both recorded in `results/bandwidth.json`; a larger gap means the copy kernel is the wrong denominator and is investigated before any % of copy is reported |
+| T7.2 | no memory-bound kernel exceeds 105 % of copy bandwidth | if one does, the byte count or the cache flush is wrong; investigate, do not publish |
+| T7.3 | every benchmark row's kernel output was checked once in the same process against the key of its test (cheap check at the benchmark shape, cuBLAS for GEMM) | the result file has `"checked": true` per row; a row with `false` is not shown in README |
+| T7.4 | clocks before and after are recorded | present in every `meta` |
+
+## 8. Inference (SPEC 9)
+
+| # | Check | Pass |
+|---|---|---|
+| T8.1 | determinism of `cpu` (two runs, same tokens) | recorded as rule A or rule B in `results/inference-check.json` |
+| T8.2 | `cuda` against `cpu`, each text | rule A: equal sample counts and SNR ≥ 30 dB; rule B: equal sample counts and log-mel distance ≤ 1.5 × cpu-vs-cpu + 0.1 dB |
+| T8.3 | `trt` against `cpu`, if `trt` ran | as T8.2 |
+| T8.4 | providers really used | `session.get_providers()` of the `cuda` run lists `CUDAExecutionProvider` first; recorded |
+| T8.5 (py, CPU) | metric formulas | `inference/metrics.py`: RTF, audio s per wall s, $/audio hour (`0.8048 / x`), sentence split, tokenisation padding, on hand-made inputs with values worked out in the test |
+| T8.6 | tokens identical across providers | the run files store a SHA-256 of each text's token ids; `check.py` compares them |
+
+A provider whose T8.2/T8.3 fails is marked **not valid** in README, with its numbers kept in the results file.
+
+## 9. Documents and numbers
+
+| # | Check | Pass |
+|---|---|---|
+| T9.1 (py, CPU, CI) | README results table equals what `scripts/results.py` produces from `results/` | `scripts/results.py --check README.md` exits 0; `tests/py/test_results_table.py` |
+| T9.2 (py, CPU, CI) | `scripts/results.py` writes `[X]` for missing files and rows, and formats numbers as SPEC 11 says | `tests/py/test_results_table.py` on a temporary results directory |
+| T9.3 (review) | every number in README or `docs/` outside the generated table cites a results file that holds it | reviewer, by search; listed in LOG |
+| T9.4 (review) | no wording of SPEC/CONTRACT rule 2 appears ("built with agents" and similar) outside `docs/AGENT-WORKFLOW.md` | `grep` in the review |
+
+## 10. Build
+
+| # | Check | Pass |
+|---|---|---|
+| T10.1 | every target compiles with warnings as errors, CUDA 13.x, `sm_89` | CI `cuda-build` job and the GPU host |
+| T10.2 | Python lint and format | `ruff check`, `ruff format --check` |
+| T10.3 | fresh clone on the GPU host: README commands build and pass | reviewer, recorded in LOG with the commit |
+
+## 11. Planted bugs (mutation check)
+
+A check that has never failed counts for nothing. After the code passes, the reviewer applies each patch below on a scratch copy, runs the named test and records that it fails (patches live in `tests/planted/`, applied with `git apply`, never committed to the code):
+
+| Bug | Must be caught by |
+|---|---|
+| reduction: grid-stride loop starts at `i = 1` | T1.1, T1.2 |
+| softmax: no max subtraction | T2.2 |
+| softmax: forgets to divide by the sum | T2.1 (row sum) |
+| LayerNorm: one-pass `E[x²] − E[x]²` | T3.2 |
+| GEMM v2: `__syncthreads()` after the inner loop removed | T6.2 racecheck, likely T4.1 |
+| GEMM v3/v4: edge tile not zero-filled | T4.1 on `17×33×65` |
+| GEMM v4: one fragment loaded with the wrong leading dimension | T4.1 |
+| attention fused: running output not rescaled when the max grows | T5.2 |
+| attention fused: causal mask `j ≥ i` instead of `j > i` | T5.3 |
+| attention: scale `1/D` instead of `1/sqrt(D)` | T5.1 |
