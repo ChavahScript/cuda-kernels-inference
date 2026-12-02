@@ -18,7 +18,14 @@ MODEL_DIR = ROOT / "models" / "kokoro"
 SUMS_FILE = ROOT / "inference" / "SHA256SUMS"  # committed copy of the table in docs/DATA.md
 TEXTS_FILE = ROOT / "inference" / "texts.json"
 OUT_DIR = ROOT / "inference" / "out"
-PROVIDERS = ("cpu", "cuda", "trt")
+PROVIDERS = ("cpu", "cuda", "cuda-fp32", "trt")
+# Provider name -> the execution provider that must come first in session.get_providers().
+FIRST_PROVIDER = {
+    "cpu": "CPUExecutionProvider",
+    "cuda": "CUDAExecutionProvider",
+    "cuda-fp32": "CUDAExecutionProvider",
+    "trt": "TensorrtExecutionProvider",
+}
 
 
 def sha256_file(path: Path) -> str:
@@ -78,6 +85,10 @@ def provider_list(name: str, trt_cache: Path) -> list:
         return ["CPUExecutionProvider"]
     if name == "cuda":
         return [("CUDAExecutionProvider", {"device_id": 0}), "CPUExecutionProvider"]
+    if name == "cuda-fp32":
+        # Same as `cuda`, but TF32 tensor-core maths is off, so fp32 convolutions and matrix
+        # products round like the CPU does. ONNX Runtime turns TF32 on by default.
+        return [("CUDAExecutionProvider", {"device_id": 0, "use_tf32": 0}), "CPUExecutionProvider"]
     if name == "trt":
         trt = {
             "device_id": 0,

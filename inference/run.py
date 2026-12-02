@@ -149,9 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         session = create_session(args.provider, model_path, trt_cache)
         session_s = time.perf_counter() - t0
         used = session.get_providers()
-        wanted = {"cpu": "CPUExecutionProvider", "cuda": "CUDAExecutionProvider"}.get(
-            args.provider, "TensorrtExecutionProvider"
-        )
+        wanted = model.FIRST_PROVIDER[args.provider]
         if used[0] != wanted:
             raise RuntimeError(f"providers assigned {used}, first one is not {wanted}")
         names = {i.name for i in session.get_inputs()}

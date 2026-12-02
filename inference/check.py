@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     ]
 
     providers = {}
-    for name in ("cuda", "trt"):
+    for name in ("cuda", "cuda-fp32", "trt"):
         run = runs.get(name)
         if run is None or run.get("status") != "ok":
             continue
@@ -137,13 +137,7 @@ def main(argv: list[str] | None = None) -> int:
                 entry["pass"] = False
             entry["pass"] = bool(entry["pass"] and entry["tokens_equal"])
             per_text.append(entry)
-        first_ok = (
-            run["providers_used"][0]
-            == {
-                "cuda": "CUDAExecutionProvider",
-                "trt": "TensorrtExecutionProvider",
-            }[name]
-        )  # T8.4
+        first_ok = run["providers_used"][0] == model.FIRST_PROVIDER[name]  # T8.4
         providers[name] = {
             "valid": bool(first_ok and all(e["pass"] for e in per_text)),
             "providers_used": run["providers_used"],
