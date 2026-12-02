@@ -1,0 +1,39 @@
+[project]
+name = "cuda-kernels-inference"
+version = "0.1.0"
+description = "CUDA kernels checked against PyTorch and cuBLAS, and Kokoro-82M inference on CPU and GPU"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = []
+
+[dependency-groups]
+# CPU-only: lint, the results table, pure-Python tests. This is what CI installs.
+dev = ["pytest>=8.3", "ruff>=0.8"]
+# GPU host: answer keys for the Python kernel tests (SPEC 2, 3, 5) and bench/attention_torch.py.
+gpu = ["torch>=2.8", "numpy>=2.0"]
+# GPU host: Kokoro-82M with ONNX Runtime (SPEC 9). The CPU provider is in the same package.
+inference = ["onnxruntime-gpu[cuda,cudnn]>=1.22", "numpy>=2.0", "huggingface-hub>=0.34"]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128", marker = "sys_platform == 'linux'" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests/py"]
+pythonpath = [".", "py", "scripts"]
+markers = ["gpu: needs a CUDA device, libck.so and torch (run on the GPU host)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

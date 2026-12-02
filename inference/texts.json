@@ -1,0 +1,20 @@
+{
+  "comment": "Fixed text set of docs/SPEC.md section 9. Phonemes are filled once by inference/g2p.py and committed.",
+  "texts": [
+    {
+      "id": "short",
+      "text": "The quick test sentence checks how fast the first sound arrives.",
+      "sentences": null
+    },
+    {
+      "id": "medium",
+      "text": "Graphics processors run thousands of threads at once. A speech model turns a line of text into sound in a single pass. This sentence is here to make the clip a few seconds longer.",
+      "sentences": null
+    },
+    {
+      "id": "long",
+      "text": "Text to speech is a common job for a small GPU. The model reads phonemes, predicts how long each one should last, and then builds a waveform from that plan. On a processor the same work runs on a handful of cores. On a graphics card it spreads across many more. Whether that is faster depends on how much of the model fits the card's strengths. Short clips may be dominated by fixed costs, such as copying data and launching work. Longer clips give the card more to do at once. This paragraph exists to measure the difference.",
+      "sentences": null
+    }
+  ]
+}

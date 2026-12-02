@@ -1,0 +1,280 @@
+"""Write or check the README results table from results/*.json (SPEC 10, 11).
+
+    uv run --no-project --python 3.13 scripts/results.py --write README.md
+    uv run --no-project --python 3.13 scripts/results.py --check README.md
+
+The table sits between BEGIN and END below. A value whose file or row is missing is [X].
+Standard library only, so it runs anywhere without the GPU packages.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+BEGIN = "<!-- results:begin -->"
+END = "<!-- results:end -->"
+MISSING = "[X]"
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@dataclass(frozen=True)
+class Cell:
+    """One table cell: the first row of `file` whose keys equal `match`, field `field`."""
+
+    file: str
+    match: tuple[tuple[str, object], ...]
+    field: str
+    fmt: str  # format spec, e.g. ".1f"
+
+
+@dataclass(frozen=True)
+class Line:
+    label: str
+    value: Cell
+    relative: Cell | None  # second column (% of copy, % of cuBLAS, ...) or None
+    relative_name: str
+    unit: str
+
+
+def _m(**kw: object) -> tuple[tuple[str, object], ...]:
+    return tuple(sorted(kw.items()))
+
+
+def _kernel_line(label, file, unit, field, rel_field, rel_name, fmt=".1f", **match) -> Line:
+    rel = Cell(file, _m(**match), rel_field, ".1f") if rel_field else None
+    return Line(label, Cell(file, _m(**match), field, fmt), rel, rel_name, unit)
+
+
+# The table. Shapes are the profiled/benchmark shapes of SPEC 1-5, 7.
+LINES: list[Line] = [
+    _kernel_line(
+        "Copy kernel, float4, 1 GiB",
+        "bandwidth.json",
+        "GB/s",
+        "gbps",
+        None,
+        "",
+        kernel="copy_kernel",
+        shape="1GiB",
+    ),
+    _kernel_line(
+        "cudaMemcpy device to device, 1 GiB",
+        "bandwidth.json",
+        "GB/s",
+        "gbps",
+        None,
+        "",
+        kernel="memcpy",
+        shape="1GiB",
+    ),
+    _kernel_line(
+        "Reduction fp32, n = 2^28",
+        "reduction.json",
+        "GB/s",
+        "gbps",
+        "pct_copy",
+        "% of copy",
+        kernel="reduce_sum",
+        dtype="f32",
+        shape="268435456",
+    ),
+    _kernel_line(
+        "Softmax fp32, 8192 x 4096",
+        "softmax.json",
+        "GB/s",
+        "gbps",
+        "pct_copy",
+        "% of copy",
+        kernel="softmax",
+        dtype="f32",
+        shape="8192x4096",
+    ),
+    _kernel_line(
+        "Softmax fp16, 8192 x 4096",
+        "softmax.json",
+        "GB/s",
+        "gbps",
+        "pct_copy",
+        "% of copy",
+        kernel="softmax",
+        dtype="f16",
+        shape="8192x4096",
+    ),
+    _kernel_line(
+        "LayerNorm fp32, 8192 x 4096",
+        "layernorm.json",
+        "GB/s",
+        "gbps",
+        "pct_copy",
+        "% of copy",
+        kernel="layernorm",
+        dtype="f32",
+        shape="8192x4096",
+    ),
+    _kernel_line(
+        "LayerNorm fp16, 8192 x 4096",
+        "layernorm.json",
+        "GB/s",
+        "gbps",
+        "pct_copy",
+        "% of copy",
+        kernel="layernorm",
+        dtype="f16",
+        shape="8192x4096",
+    ),
+    *[
+        _kernel_line(
+            f"GEMM {name}, 4096^3, fp16 in, fp32 out",
+            "gemm.json",
+            "TFLOP/s",
+            "tflops",
+            "pct_cublas",
+            "% of cuBLAS",
+            fmt=".2f",
+            kernel="gemm",
+            version=version,
+            shape="4096x4096x4096",
+        )
+        for name, version in [
+            ("v1 naive", "v1_naive"),
+            ("v2 shared-memory tiles", "v2_smem_tiled"),
+            ("v3 register blocking", "v3_reg_blocked"),
+            ("v4 tensor cores", "v4_tensor_core"),
+            ("cuBLAS", "cublas"),
+        ]
+    ],
+    *[
+        _kernel_line(
+            f"Attention {name}, B 4, H 16, S 2048, D 64, causal {c}",
+            file,
+            "TFLOP/s",
+            "tflops",
+            None,
+            "",
+            fmt=".2f",
+            kernel="attention",
+            version=version,
+            shape="4x16x2048x64",
+            causal=c,
+        )
+        for c in (0, 1)
+        for name, version, file in [
+            ("naive", "naive", "attention.json"),
+            ("fused", "fused", "attention.json"),
+            ("PyTorch SDPA", "torch_sdpa", "attention-torch.json"),
+        ]
+    ],
+]
+
+# Inference: one line per provider, `long` text (SPEC 9).
+PROVIDERS = [("cpu", "CPU, 4 vCPUs"), ("cuda", "GPU, CUDA provider"), ("trt", "GPU, TensorRT")]
+INFERENCE_FIELDS = [
+    ("ttfa_ms", "Time to first audio (ms)", ".1f"),
+    ("rtf", "Real-time factor", ".3f"),
+    ("audio_s_per_s", "Audio s per wall s", ".2f"),
+    ("usd_per_audio_hour", "$ per audio hour", ".4f"),
+]
+
+
+def _load(results: Path, name: str) -> dict | None:
+    path = results / name
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text())
+
+
+def lookup(results: Path, cell: Cell, cache: dict[str, dict | None]) -> str:
+    """Formatted value of `cell`, or [X] if the file, row or field is missing."""
+    if cell.file not in cache:
+        cache[cell.file] = _load(results, cell.file)
+    data = cache[cell.file]
+    if not data:
+        return MISSING
+    for row in data.get("rows", []):
+        if all(row.get(k) == v for k, v in cell.match):
+            if row.get("checked") is False:
+                return MISSING  # TESTING T7.3: unchecked rows are not shown
+            value = row.get(cell.field)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                return format(value, cell.fmt)
+            return MISSING
+    return MISSING
+
+
+def _validity(results: Path, provider: str, cache: dict[str, dict | None]) -> str:
+    if provider == "cpu":
+        return "reference"
+    key = "inference-check.json"
+    if key not in cache:
+        cache[key] = _load(results, key)
+    check = cache[key]
+    run = cache.setdefault(
+        f"inference-{provider}.json", _load(results, f"inference-{provider}.json")
+    )
+    if run and run.get("status") == "not completed":
+        return "not completed"
+    if not check or provider not in check.get("providers", {}):
+        return MISSING
+    return "matches CPU" if check["providers"][provider].get("valid") is True else "NOT VALID"
+
+
+def build_table(results: Path) -> str:
+    cache: dict[str, dict | None] = {}
+    out = ["| Kernel | Value | Relative | Results file |", "|---|---|---|---|"]
+    for line in LINES:
+        value = lookup(results, line.value, cache)
+        rel = ""
+        if line.relative is not None:
+            r = lookup(results, line.relative, cache)
+            rel = f"{r} {line.relative_name}"
+        out.append(f"| {line.label} | {value} {line.unit} | {rel} | `results/{line.value.file}` |")
+    out.append("")
+    header = " | ".join(name for _, name, _ in INFERENCE_FIELDS)
+    out.append(f"| Kokoro-82M, `long` text | {header} | Output check | Results file |")
+    out.append("|---" * (len(INFERENCE_FIELDS) + 3) + "|")
+    for provider, label in PROVIDERS:
+        file = f"inference-{provider}.json"
+        cells = [
+            lookup(results, Cell(file, _m(text="long"), field, fmt), cache)
+            for field, _, fmt in INFERENCE_FIELDS
+        ]
+        status = _validity(results, provider, cache)
+        out.append(f"| {label} | {' | '.join(cells)} | {status} | `results/{file}` |")
+    return "\n".join(out) + "\n"
+
+
+def replace_block(text: str, table: str) -> str:
+    start, end = text.find(BEGIN), text.find(END)
+    if start < 0 or end < start:
+        raise SystemExit(f"README needs the lines {BEGIN} and {END}")
+    return text[: start + len(BEGIN)] + "\n" + table + text[end:]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--write", metavar="README", type=Path)
+    mode.add_argument("--check", metavar="README", type=Path)
+    ap.add_argument("--results", type=Path, default=ROOT / "results")
+    args = ap.parse_args(argv)
+    readme: Path = args.write or args.check
+    text = readme.read_text()
+    new = replace_block(text, build_table(args.results))
+    if args.write:
+        readme.write_text(new)
+        return 0
+    if new != text:
+        print(
+            f"{readme}: results table differs from {args.results}; run with --write",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
