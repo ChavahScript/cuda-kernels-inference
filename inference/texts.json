@@ -4,17 +4,73 @@
     {
       "id": "short",
       "text": "The quick test sentence checks how fast the first sound arrives.",
-      "sentences": null
+      "sentences": [
+        {
+          "text": "The quick test sentence checks how fast the first sound arrives.",
+          "phonemes": "ðə kwˈɪk tˈɛst sˈɛntᵊns ʧˈɛks hˌW fˈæst ðə fˈɜɹst sˈWnd əɹˈIvz."
+        }
+      ]
     },
     {
       "id": "medium",
       "text": "Graphics processors run thousands of threads at once. A speech model turns a line of text into sound in a single pass. This sentence is here to make the clip a few seconds longer.",
-      "sentences": null
+      "sentences": [
+        {
+          "text": "Graphics processors run thousands of threads at once.",
+          "phonemes": "ɡɹˈæfɪks pɹˈɑsˌɛsəɹz ɹˈʌn θˈWzᵊndz ʌv θɹˈɛdz æt wˈʌns."
+        },
+        {
+          "text": "A speech model turns a line of text into sound in a single pass.",
+          "phonemes": "ɐ spˈiʧ mˈɑdᵊl tˈɜɹnz ɐ lˈIn ʌv tˈɛkst ˈɪntu sˈWnd ɪn ɐ sˈɪŋɡᵊl pˈæs."
+        },
+        {
+          "text": "This sentence is here to make the clip a few seconds longer.",
+          "phonemes": "ðˌɪs sˈɛntᵊns ɪz hˈɪɹ tə mˌAk ðə klˈɪp ɐ fjˈu sˈɛkəndz lˈɔŋɡəɹ."
+        }
+      ]
     },
     {
       "id": "long",
       "text": "Text to speech is a common job for a small GPU. The model reads phonemes, predicts how long each one should last, and then builds a waveform from that plan. On a processor the same work runs on a handful of cores. On a graphics card it spreads across many more. Whether that is faster depends on how much of the model fits the card's strengths. Short clips may be dominated by fixed costs, such as copying data and launching work. Longer clips give the card more to do at once. This paragraph exists to measure the difference.",
-      "sentences": null
+      "sentences": [
+        {
+          "text": "Text to speech is a common job for a small GPU.",
+          "phonemes": "tˈɛkst tə spˈiʧ ɪz ɐ kˈɑmən ʤˈɑb fɔɹ ɐ smˈɔl ʤˌipˌijˈu."
+        },
+        {
+          "text": "The model reads phonemes, predicts how long each one should last, and then builds a waveform from that plan.",
+          "phonemes": "ðə mˈɑdᵊl ɹˈidz fˈOnˌimz, pɹidˈɪkts hˌW lˈɔŋ ˈiʧ wˈʌn ʃˌʊd lˈæst, ænd ðˈɛn bˈɪldz ɐ wˈAvfˌɔɹm fɹʌm ðˈæt plˈæn."
+        },
+        {
+          "text": "On a processor the same work runs on a handful of cores.",
+          "phonemes": "ˌɔn ɐ pɹˈɑsˌɛsəɹ ðə sˈAm wˈɜɹk ɹˈʌnz ˌɔn ɐ hˈændfˌʊl ʌv kˈɔɹz."
+        },
+        {
+          "text": "On a graphics card it spreads across many more.",
+          "phonemes": "ˌɔn ɐ ɡɹˈæfɪks kˈɑɹd ɪt spɹˈɛdz əkɹˈɔs mˈɛni mˈɔɹ."
+        },
+        {
+          "text": "Whether that is faster depends on how much of the model fits the card's strengths.",
+          "phonemes": "wˈɛðəɹ ðˈæt ɪz fˈæstəɹ dəpˈɛndz ˌɔn hˌW mˈʌʧ ʌv ðə mˈɑdᵊl fˈɪts ðə kˈɑɹdz stɹˈɛŋθs."
+        },
+        {
+          "text": "Short clips may be dominated by fixed costs, such as copying data and launching work.",
+          "phonemes": "ʃˈɔɹt klˈɪps mˈA bi dˈɑmənˌATᵻd bI fˈɪkst kˈɔsts, sˈʌʧ æz kˈɑpiɪŋ dˈATə ænd lˈɑnʧɪŋ wˈɜɹk."
+        },
+        {
+          "text": "Longer clips give the card more to do at once.",
+          "phonemes": "lˈɔŋɡəɹ klˈɪps ɡˈɪv ðə kˈɑɹd mˈɔɹ tə dˈu æt wˈʌns."
+        },
+        {
+          "text": "This paragraph exists to measure the difference.",
+          "phonemes": "ðˌɪs pˈɛɹəɡɹˌæf ɪɡzˈɪsts tə mˈɛʒəɹ ðə dˈɪfəɹəns."
+        }
+      ]
     }
-  ]
+  ],
+  "g2p": {
+    "package": "misaki",
+    "version": "0.9.4",
+    "voice_accent": "en-US"
+  }
 }
