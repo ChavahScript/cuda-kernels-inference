@@ -1,0 +1,10 @@
+--- a/kernels/attention.cu
++++ b/kernels/attention.cu
+@@ -174,7 +174,6 @@
+         const float p = seen ? expf(s[a][b] - m_new) : 0.0f;
+         row_sum += p;
+         tile_p[(ty + kGrid * a) * kPStride + tx + kGrid * b] = p;
+-        out[a][b] *= correction;
+       }
+       for (int offset = kGrid / 2; offset > 0; offset >>= 1)
+         row_sum += __shfl_xor_sync(0xffffffffu, row_sum, offset, kGrid);

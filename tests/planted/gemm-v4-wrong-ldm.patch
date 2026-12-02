@@ -1,0 +1,11 @@
+--- a/kernels/gemm.cu
++++ b/kernels/gemm.cu
+@@ -256,7 +256,7 @@
+ #pragma unroll
+       for (int j = 0; j < kV4FragsN; ++j)
+         wmma::load_matrix_sync(b[j], tile_b + kk * kV4BLd + warp_n * kV4WarpTileN + j * kFragSize,
+-                               kV4BLd);
++                               kV4BN);  // PLANTED: stored with kV4BLd
+ #pragma unroll
+       for (int i = 0; i < kV4FragsM; ++i)
+ #pragma unroll

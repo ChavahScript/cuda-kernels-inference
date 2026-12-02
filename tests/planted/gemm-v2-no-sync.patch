@@ -1,0 +1,10 @@
+--- a/kernels/gemm.cu
++++ b/kernels/gemm.cu
+@@ -59,7 +59,6 @@
+     // Multiply the two staged tiles.
+     for (int kk = 0; kk < kTile; ++kk)
+       acc = fmaf(tile_a[threadIdx.y][kk], tile_b[kk][threadIdx.x], acc);
+-    __syncthreads();  // everyone is done reading before the next stage overwrites the tiles
+   }
+   if (row < M && col < N) C[static_cast<size_t>(row) * N + col] = acc;
+ }

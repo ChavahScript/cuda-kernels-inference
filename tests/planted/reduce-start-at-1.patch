@@ -1,0 +1,10 @@
+--- a/kernels/reduce.cu
++++ b/kernels/reduce.cu
+@@ -28,6 +28,7 @@
+   __shared__ float scratch[kWarpSize];
+   const int64_t stride = int64_t(gridDim.x) * blockDim.x;
+   int64_t i = int64_t(blockIdx.x) * blockDim.x + threadIdx.x;
++  if (i == 0) i = stride;  // PLANTED: the loop starts at 1 stride instead of 0
+ 
+   float acc[kUnroll] = {0.0f, 0.0f, 0.0f, 0.0f};
+   // Main loop: kUnroll loads, one stride apart, while all of them are in range.

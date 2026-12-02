@@ -1,0 +1,17 @@
+--- a/kernels/softmax.cu
++++ b/kernels/softmax.cu
+@@ -24,12 +24,12 @@
+   // Pass 2: denominator. exp(-inf - max) is exactly 0.
+   float row_sum = 0.0f;
+   for (int c = threadIdx.x; c < cols; c += blockDim.x)
+-    row_sum += expf(ck_to_float(xr[c]) - row_max);
++    row_sum += expf(ck_to_float(xr[c]));
+   row_sum = ck_block_sum(row_sum, scratch);
+ 
+   // Pass 3: normalised outputs, one rounding to the storage type at the end.
+   for (int c = threadIdx.x; c < cols; c += blockDim.x)
+-    ck_store(&yr[c], expf(ck_to_float(xr[c]) - row_max) / row_sum);
++    ck_store(&yr[c], expf(ck_to_float(xr[c])) / row_sum);
+ }
+ 
+ template <typename T>

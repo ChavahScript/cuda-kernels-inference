@@ -1,0 +1,11 @@
+--- a/kernels/softmax.cu
++++ b/kernels/softmax.cu
+@@ -29,7 +29,7 @@
+ 
+   // Pass 3: normalised outputs, one rounding to the storage type at the end.
+   for (int c = threadIdx.x; c < cols; c += blockDim.x)
+-    ck_store(&yr[c], expf(ck_to_float(xr[c]) - row_max) / row_sum);
++    ck_store(&yr[c], expf(ck_to_float(xr[c]) - row_max));
+ }
+ 
+ template <typename T>

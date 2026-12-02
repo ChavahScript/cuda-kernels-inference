@@ -71,8 +71,8 @@ Each row runs for **naive and fused**, `causal ∈ {0, 1}`.
 | T5.3 | causal row 0 equals V row 0 | all SPEC 5 shapes, `causal = 1` | exact (bitwise fp16) |
 | T5.4 | naive and fused agree | `(2,8,1000), (1,2,2048)` | `|O_fused − O_naive| ≤ 3e-3 + 3e-3·|O_naive|` |
 | T5.5 (py) | against `F.scaled_dot_product_attention` on `.double()` inputs | `(2,4,128), (1,3,200), (2,8,1000)` | `atol 3e-3, rtol 3e-3`; PyTorch's fp16 result's error printed for comparison |
-| T5.6 | `D ≠ 64`, `S = 0` | — | `CK_ERR_INVALID` |
-| T5.7 | causal skips whole tiles | `(1,1,2048)` | fused causal time `< 0.75 ×` fused non-causal time (a profile-free check that the upper tiles are skipped, not just masked; run in the benchmark, recorded, not a CTest) |
+| T5.6 | `S = 0`, `B = 0`, `H = 0`, `B·H = 1025`, `S = 8193`, `causal = 2`, null pointers, naive without workspace | — | `CK_ERR_INVALID` (a `D ≠ 64` cannot be passed: the API has no `D` argument) |
+| T5.7 | causal skips whole tiles | `(4,16,2048)` | fused causal time `< 0.75 ×` fused non-causal time (a profile-free check that the upper tiles are skipped, not just masked; run in the benchmark, recorded in `results/attention.json` `meta`, not a CTest). The single head `(1,1,2048)` launches 32 blocks, fewer than the SMs, so the longest block (the last query tile) does the same work with and without the mask and the wall time cannot drop; it is recorded beside it for that reason |
 
 ## 6. Memory and race checks (SPEC 1–5)
 

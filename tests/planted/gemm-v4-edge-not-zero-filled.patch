@@ -1,0 +1,12 @@
+--- a/kernels/gemm.cu
++++ b/kernels/gemm.cu
+@@ -187,8 +187,7 @@
+       const int r = idx / kV4BK;
+       const int c = idx % kV4BK;
+       const int gr = block_row + r;
+-      tile_a[r * kV4ALd + c] = (gr < M && k0 + c < K) ? A[static_cast<size_t>(gr) * K + k0 + c]
+-                                                     : __float2half(0.0f);
++      if (gr < M && k0 + c < K) tile_a[r * kV4ALd + c] = A[static_cast<size_t>(gr) * K + k0 + c];  // PLANTED
+     }
+   }
+ }

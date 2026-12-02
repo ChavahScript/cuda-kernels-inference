@@ -1,0 +1,26 @@
+--- a/kernels/layernorm.cu
++++ b/kernels/layernorm.cu
+@@ -18,16 +18,16 @@
+   // Pass 1: mean. Dividing the sum by cols (not multiplying by 1/cols) keeps the mean of a
+   // constant row exact (SPEC 3, `constant` inputs).
+   float sum = 0.0f;
+-  for (int c = threadIdx.x; c < cols; c += blockDim.x) sum += ck_to_float(xr[c]);
++  float sum_sq = 0.0f;  // PLANTED: one-pass variance
++  for (int c = threadIdx.x; c < cols; c += blockDim.x) {
++    sum += ck_to_float(xr[c]);
++    sum_sq += ck_to_float(xr[c]) * ck_to_float(xr[c]);
++  }
+   const float mean = ck_block_sum(sum, scratch) / static_cast<float>(cols);
++  const float mean_sq = ck_block_sum(sum_sq, scratch) / static_cast<float>(cols);
+ 
+   // Pass 2: biased variance around the mean.
+-  float squares = 0.0f;
+-  for (int c = threadIdx.x; c < cols; c += blockDim.x) {
+-    const float d = ck_to_float(xr[c]) - mean;
+-    squares += d * d;
+-  }
+-  const float variance = ck_block_sum(squares, scratch) / static_cast<float>(cols);
++  const float variance = mean_sq - mean * mean;
+   const float inv_std = rsqrtf(variance + eps);
+ 
+   // Pass 3: normalise, scale, shift; one rounding to the storage type.

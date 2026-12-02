@@ -1,0 +1,11 @@
+--- a/kernels/gemm.cu
++++ b/kernels/gemm.cu
+@@ -100,7 +100,7 @@
+       const int c = idx % kV3BK;
+       const int gr = block_row + r;
+       const int gk = k0 + c;
+-      tile_a[c][r] = (gr < M && gk < K) ? __half2float(A[static_cast<size_t>(gr) * K + gk]) : 0.0f;
++      if (gr < M && gk < K) tile_a[c][r] = __half2float(A[static_cast<size_t>(gr) * K + gk]);  // PLANTED
+     }
+     // Stage B: kV3BK x kV3BN values.
+     for (int n = 0; n < kV3BK * kV3BN / kV3Threads; ++n) {

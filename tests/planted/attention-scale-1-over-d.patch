@@ -1,0 +1,11 @@
+--- a/kernels/attention.cu
++++ b/kernels/attention.cu
+@@ -10,7 +10,7 @@
+ namespace {
+ 
+ constexpr int kHeadDim = 64;
+-constexpr float kScale = 0.125f;  // 1 / sqrt(kHeadDim)
++constexpr float kScale = 1.0f / 64;  // PLANTED: 1/D instead of 1/sqrt(D)
+ constexpr int kMaxBatchHeads = 1024;
+ constexpr int kMaxSeq = 8192;
+ 
