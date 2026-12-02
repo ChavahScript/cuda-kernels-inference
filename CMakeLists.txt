@@ -50,10 +50,17 @@ ck_warnings(ck_shared)
 foreach(name bandwidth reduction softmax layernorm gemm attention)
   add_executable(bench_${name} bench/bench_${name}.cu)
   target_link_libraries(bench_${name} PRIVATE ck CUDA::cublas)
-  target_include_directories(bench_${name} PRIVATE bench)
+  target_include_directories(bench_${name} PRIVATE bench tests/cuda)
   set_target_properties(bench_${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bench)
   ck_warnings(bench_${name})
 endforeach()
+
+# One kernel at its profiling shape inside an NVTX range, for Nsight Compute (SPEC 8).
+add_executable(profile_kernel bench/profile_kernel.cu)
+target_link_libraries(profile_kernel PRIVATE ck CUDA::cublas)
+target_include_directories(profile_kernel PRIVATE bench tests/cuda)
+set_target_properties(profile_kernel PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bench)
+ck_warnings(profile_kernel)
 
 # CUDA tests (TESTING.md). Exit code 77 = no GPU or not implemented: reported as skipped.
 enable_testing()
