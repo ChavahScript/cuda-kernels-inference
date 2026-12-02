@@ -9,3 +9,12 @@
      }
      // Stage B: kV3BK x kV3BN values.
      for (int n = 0; n < kV3BK * kV3BN / kV3Threads; ++n) {
+@@ -109,7 +109,7 @@
+       const int c = idx % kV3BN;
+       const int gk = k0 + r;
+       const int gc = block_col + c;
+-      tile_b[r][c] = (gk < K && gc < N) ? __half2float(B[static_cast<size_t>(gk) * N + gc]) : 0.0f;
++      if (gk < K && gc < N) tile_b[r][c] = __half2float(B[static_cast<size_t>(gk) * N + gc]);  // PLANTED
+     }
+     __syncthreads();
+ 

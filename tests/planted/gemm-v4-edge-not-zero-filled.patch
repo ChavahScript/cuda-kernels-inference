@@ -10,3 +10,13 @@
      }
    }
  }
+@@ -211,8 +210,7 @@
+       const int r = idx / kV4BN;
+       const int c = idx % kV4BN;
+       const int gc = block_col + c;
+-      tile_b[r * kV4BLd + c] = (k0 + r < K && gc < N) ? B[static_cast<size_t>(k0 + r) * N + gc]
+-                                                     : __float2half(0.0f);
++      if (k0 + r < K && gc < N) tile_b[r * kV4BLd + c] = B[static_cast<size_t>(k0 + r) * N + gc];  // PLANTED
+     }
+   }
+ }

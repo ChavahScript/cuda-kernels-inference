@@ -3,7 +3,7 @@
 # directory, apply the patch, build the test executable, run it, and require that it FAILS.
 # One line per bug; exit 1 if a patch does not apply, does not build, or is not caught.
 #   scripts/planted.sh > results/planted.txt        (on the GPU host, from the repository root)
-# Each bug gets its own scratch directory under $CK_PLANTED_DIR (default ~/work/planted-scratch);
+# Names given as arguments run only those patches. Each bug gets its own scratch directory under $CK_PLANTED_DIR (default ~/work/planted-scratch);
 # nothing is deleted.
 set -uo pipefail
 root=$PWD
@@ -27,6 +27,7 @@ status=0
 for entry in "${cases[@]}"; do
   name=${entry%%:*}
   test=${entry##*:}
+  if [ "$#" -gt 0 ] && ! printf '%s\n' "$@" | grep -qx "$name"; then continue; fi
   dir=$scratch/$name
   mkdir -p "$dir"
   tar -C "$root" --exclude=./build --exclude=./.venv --exclude=./.git --exclude=./results -cf - . | tar -C "$dir" -xf -
