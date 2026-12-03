@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "command": "build/bench/bench_softmax --out results/softmax.json",
+    "git": "74198f4",
+    "date": "2026-12-03T00:41:04Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "13.5.37",
+    "l2_cache_bytes": 50331648,
+    "clocks_before": "2025 MHz, 6251 MHz, 51.88, 42.31 W",
+    "clocks_after": "1965 MHz, 6251 MHz, 52.69, 30.94 W"
+  },
+  "rows": [
+    {"kernel": "softmax", "dtype": "f32", "shape": "8192x1024", "median_ms": 0.272544, "p10_ms": 0.270336, "p90_ms": 0.276576, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 246.231, "pct_copy": 106.70},
+    {"kernel": "softmax", "dtype": "f16", "shape": "8192x1024", "median_ms": 0.150528, "p10_ms": 0.148480, "p90_ms": 0.152576, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 222.912, "pct_copy": 96.60},
+    {"kernel": "softmax", "dtype": "f32", "shape": "8192x4096", "median_ms": 1.121280, "p10_ms": 1.118208, "p90_ms": 1.125376, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 239.401, "pct_copy": 103.74},
+    {"kernel": "softmax", "dtype": "f16", "shape": "8192x4096", "median_ms": 0.580608, "p10_ms": 0.576672, "p90_ms": 0.582656, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 231.168, "pct_copy": 100.18},
+    {"kernel": "softmax", "dtype": "f32", "shape": "2048x32768", "median_ms": 3.946496, "p10_ms": 3.923968, "p90_ms": 3.965952, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 136.037, "pct_copy": 58.95},
+    {"kernel": "softmax", "dtype": "f16", "shape": "2048x32768", "median_ms": 1.274880, "p10_ms": 1.251328, "p90_ms": 1.313792, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 210.557, "pct_copy": 91.24},
+    {"kernel": "softmax", "dtype": "f32", "shape": "65536x256", "median_ms": 0.554016, "p10_ms": 0.549888, "p90_ms": 0.560128, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 242.263, "pct_copy": 104.98},
+    {"kernel": "softmax", "dtype": "f16", "shape": "65536x256", "median_ms": 0.340992, "p10_ms": 0.338944, "p90_ms": 0.354304, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 196.805, "pct_copy": 85.29}
+  ]
+}

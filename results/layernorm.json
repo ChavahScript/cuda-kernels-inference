@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "command": "build/bench/bench_layernorm --out results/layernorm.json",
+    "git": "74198f4",
+    "date": "2026-12-03T00:41:13Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "13.5.37",
+    "l2_cache_bytes": 50331648,
+    "clocks_before": "2025 MHz, 6251 MHz, 51.53, 29.70 W",
+    "clocks_after": "1950 MHz, 6251 MHz, 52.94, 34.00 W"
+  },
+  "rows": [
+    {"kernel": "layernorm", "dtype": "f32", "shape": "8192x768", "median_ms": 0.203776, "p10_ms": 0.199680, "p90_ms": 0.206848, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 247.025, "pct_copy": 107.05},
+    {"kernel": "layernorm", "dtype": "f16", "shape": "8192x768", "median_ms": 0.115712, "p10_ms": 0.114688, "p90_ms": 0.116736, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 217.513, "pct_copy": 94.26},
+    {"kernel": "layernorm", "dtype": "f32", "shape": "8192x1024", "median_ms": 0.272384, "p10_ms": 0.267264, "p90_ms": 0.274400, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 246.406, "pct_copy": 106.78},
+    {"kernel": "layernorm", "dtype": "f16", "shape": "8192x1024", "median_ms": 0.145408, "p10_ms": 0.144224, "p90_ms": 0.147456, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 230.789, "pct_copy": 100.01},
+    {"kernel": "layernorm", "dtype": "f32", "shape": "8192x4096", "median_ms": 1.119232, "p10_ms": 1.115136, "p90_ms": 1.124352, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 239.868, "pct_copy": 103.95},
+    {"kernel": "layernorm", "dtype": "f16", "shape": "8192x4096", "median_ms": 0.577536, "p10_ms": 0.575488, "p90_ms": 0.579584, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 232.426, "pct_copy": 100.72},
+    {"kernel": "layernorm", "dtype": "f32", "shape": "2048x16384", "median_ms": 1.331200, "p10_ms": 1.300480, "p90_ms": 1.363968, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 201.748, "pct_copy": 87.43},
+    {"kernel": "layernorm", "dtype": "f16", "shape": "2048x16384", "median_ms": 0.603136, "p10_ms": 0.600064, "p90_ms": 0.606208, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 222.642, "pct_copy": 96.48}
+  ]
+}

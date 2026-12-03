@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import ckernels
 import pytest
-import torch
-import torch.nn.functional as F
+
+torch = pytest.importorskip("torch")  # the `gpu` group: absent in CI, then skipped
+F = torch.nn.functional
 
 pytestmark = pytest.mark.gpu
 

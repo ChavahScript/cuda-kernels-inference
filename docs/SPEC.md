@@ -206,8 +206,8 @@ Every result file is JSON with a `meta` object: `command` (the exact command lin
 | `results/gemm.json` | `flock … build/bench/bench_gemm --out results/gemm.json` | 4 |
 | `results/attention.json` | `flock … build/bench/bench_attention --out results/attention.json` | 5 |
 | `results/attention-torch.json` | `flock … uv run python bench/attention_torch.py --out results/attention-torch.json` | 5 |
-| `results/tests-cuda.txt` | `ctest --test-dir build --output-on-failure 2>&1 \| tail -n 40 > results/tests-cuda.txt` | TESTING |
-| `results/tests-python.txt` | `uv run pytest -q 2>&1 \| tail -n 40 > results/tests-python.txt` | TESTING |
+| `results/tests-cuda.txt` | `ctest --test-dir build --output-on-failure 2>&1 \| sed "s\|$PWD\|<repo>\|g" \| tail -n 40 > results/tests-cuda.txt` | TESTING |
+| `results/tests-python.txt` | `uv run pytest -q 2>&1 \| sed "s\|$PWD\|<repo>\|g" \| tail -n 40 > results/tests-python.txt` | TESTING |
 | `results/sanitizer.txt` | `scripts/sanitize.sh > results/sanitizer.txt` | TESTING 6 |
 | `results/ncu/<kernel>-<version>.csv`, `results/ncu/summary.json` | `flock … scripts/profile.sh` | 8 |
 | `results/inference-cpu.json` | `flock … uv run python -m inference.run --provider cpu --out results/inference-cpu.json` | 9 |

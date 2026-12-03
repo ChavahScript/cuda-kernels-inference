@@ -1,0 +1,26 @@
+{
+  "meta": {
+    "command": "build/bench/bench_bandwidth --out results/bandwidth.json",
+    "git": "74198f4",
+    "date": "2026-12-03T00:40:47Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "13.5.37",
+    "l2_cache_bytes": 50331648,
+    "clocks_before": "2040 MHz, 6251 MHz, 50.69, 30.95 W",
+    "clocks_after": "2040 MHz, 6251 MHz, 52.53, 65.25 W",
+    "copy_kernel_over_memcpy_1GiB": 0.992958,
+    "read_kernel_over_copy_kernel_1GiB": 1.09231
+  },
+  "rows": [
+    {"kernel": "memcpy", "shape": "64MiB", "median_ms": 0.592896, "p10_ms": 0.587776, "p90_ms": 0.599040, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 226.377},
+    {"kernel": "copy_kernel", "shape": "64MiB", "median_ms": 0.613376, "p10_ms": 0.609280, "p90_ms": 0.619520, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 218.818},
+    {"kernel": "read_kernel", "shape": "64MiB", "median_ms": 0.362496, "p10_ms": 0.362496, "p90_ms": 0.363520, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 185.130},
+    {"kernel": "memcpy", "shape": "256MiB", "median_ms": 2.367488, "p10_ms": 2.343936, "p90_ms": 2.399232, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 226.768},
+    {"kernel": "copy_kernel", "shape": "256MiB", "median_ms": 2.385920, "p10_ms": 2.353152, "p90_ms": 2.424832, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 225.016},
+    {"kernel": "read_kernel", "shape": "256MiB", "median_ms": 1.166336, "p10_ms": 1.165312, "p90_ms": 1.168384, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 230.153},
+    {"kernel": "memcpy", "shape": "1GiB", "median_ms": 9.240576, "p10_ms": 9.214784, "p90_ms": 9.311232, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 232.397},
+    {"kernel": "copy_kernel", "shape": "1GiB", "median_ms": 9.306112, "p10_ms": 9.285632, "p90_ms": 9.352192, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 230.761},
+    {"kernel": "read_kernel", "shape": "1GiB", "median_ms": 4.259840, "p10_ms": 4.253696, "p90_ms": 4.265984, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 252.062}
+  ]
+}

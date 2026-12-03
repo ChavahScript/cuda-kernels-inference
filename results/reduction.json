@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "command": "build/bench/bench_reduction --out results/reduction.json",
+    "git": "74198f4",
+    "date": "2026-12-03T00:40:51Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "13.5.37",
+    "l2_cache_bytes": 50331648,
+    "clocks_before": "2040 MHz, 6251 MHz, 52.16, 62.03 W",
+    "clocks_after": "1980 MHz, 6251 MHz, 52.47, 43.27 W"
+  },
+  "rows": [
+    {"kernel": "reduce_sum", "dtype": "f32", "shape": "16777216", "median_ms": 0.364544, "p10_ms": 0.363712, "p90_ms": 0.365568, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 184.090, "pct_copy": 79.78, "pct_read": 73.03},
+    {"kernel": "reduce_sum", "dtype": "f32", "shape": "67108864", "median_ms": 1.175424, "p10_ms": 1.172224, "p90_ms": 1.176576, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 228.373, "pct_copy": 98.97, "pct_read": 90.60},
+    {"kernel": "reduce_sum", "dtype": "f32", "shape": "268435456", "median_ms": 4.285440, "p10_ms": 4.269056, "p90_ms": 4.297728, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 250.556, "pct_copy": 108.58, "pct_read": 99.40}
+  ]
+}
