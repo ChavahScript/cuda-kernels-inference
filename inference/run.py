@@ -148,6 +148,9 @@ def main(argv: list[str] | None = None) -> int:
         t0 = time.perf_counter()
         session = create_session(args.provider, model_path, trt_cache)
         session_s = time.perf_counter() - t0
+        # Without this, session.run() swallows a failing provider, switches to CUDA/CPU and
+        # retries once; the numbers would then belong to another provider.
+        session.disable_fallback()
         used = session.get_providers()
         wanted = model.FIRST_PROVIDER[args.provider]
         if used[0] != wanted:
@@ -188,6 +191,8 @@ def main(argv: list[str] | None = None) -> int:
                     np.save(f"{stem}.npy", samples.astype(np.float32))
                     if k == 0:
                         write_wav(Path(f"{stem}.wav"), samples)
+        if session.get_providers() != used:
+            raise RuntimeError(f"providers changed during the run: {session.get_providers()}")
         result.update(
             status="ok",
             providers_used=used,
