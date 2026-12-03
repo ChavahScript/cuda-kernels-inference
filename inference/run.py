@@ -11,8 +11,10 @@ of the first two timed passes are kept in inference/out/ for inference/check.py.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -67,18 +69,34 @@ def create_session(provider: str, model_path: Path, trt_cache: Path, verbose: bo
     )
 
 
-def node_placement(provider: str, model_path: Path, trt_cache: Path) -> dict[str, int]:
-    """Create a second, verbose session and read where ONNX Runtime put the nodes."""
+@contextlib.contextmanager
+def captured_stderr():
+    """Collect what native code (ONNX Runtime, TensorRT) writes to file descriptor 2."""
+    holder: dict[str, str] = {}
     with tempfile.TemporaryFile(mode="w+b") as log:
         saved = os.dup(2)
         os.dup2(log.fileno(), 2)
         try:
-            create_session(provider, model_path, trt_cache, verbose=True)
+            yield holder
         finally:
             os.dup2(saved, 2)
             os.close(saved)
-        log.seek(0)
-        return metrics.parse_node_placement(log.read().decode(errors="replace"))
+            log.seek(0)
+            holder["text"] = log.read().decode(errors="replace")
+
+
+def node_placement(provider: str, model_path: Path, trt_cache: Path) -> dict[str, int]:
+    """Create a second, verbose session and read where ONNX Runtime put the nodes."""
+    with captured_stderr() as log:
+        create_session(provider, model_path, trt_cache, verbose=True)
+    return metrics.parse_node_placement(log["text"])
+
+
+def error_lines(log: str, limit: int = 6) -> list[str]:
+    """The first few ERROR lines of a native log, without timestamps and colour codes."""
+    clean = re.sub(r"\x1b\[[0-9;]*m", "", log)
+    found = [line.split("] ", 1)[-1][:300] for line in clean.splitlines() if " ERROR]" in line]
+    return found[:limit]
 
 
 def run_text(session, feeds: list[dict]) -> tuple[float, float, list[np.ndarray]]:
@@ -144,70 +162,77 @@ def main(argv: list[str] | None = None) -> int:
     import onnxruntime as ort
 
     result["ort_version"] = ort.__version__
-    try:
-        t0 = time.perf_counter()
-        session = create_session(args.provider, model_path, trt_cache)
-        session_s = time.perf_counter() - t0
-        # Without this, session.run() swallows a failing provider, switches to CUDA/CPU and
-        # retries once; the numbers would then belong to another provider.
-        session.disable_fallback()
-        used = session.get_providers()
-        wanted = model.FIRST_PROVIDER[args.provider]
-        if used[0] != wanted:
-            raise RuntimeError(f"providers assigned {used}, first one is not {wanted}")
-        names = {i.name for i in session.get_inputs()}
-        if names != EXPECTED_INPUTS:
-            raise SystemExit(
-                f"graph inputs are {sorted(names)}; update EXPECTED_INPUTS and DATA.md"
-            )
-
-        t0 = time.perf_counter()
-        session.run(None, prepared[0]["feeds"][0])
-        first_call_s = time.perf_counter() - t0
-        for _ in range(args.warmup):
-            for item in prepared:
-                run_text(session, item["feeds"])
-
-        per_text: dict[str, list[dict]] = {item["id"]: [] for item in prepared}
-        model.OUT_DIR.mkdir(parents=True, exist_ok=True)
-        for k in range(args.runs):
-            for item in prepared:
-                first, wall, waves = run_text(session, item["feeds"])
-                samples = np.concatenate(waves)
-                audio_s = len(samples) / metrics.SAMPLE_RATE
-                per_s = metrics.audio_seconds_per_second(wall, audio_s)
-                per_text[item["id"]].append(
-                    {
-                        "ttfa_ms": first * 1000,
-                        "wall_s": wall,
-                        "audio_s": audio_s,
-                        "rtf": metrics.real_time_factor(wall, audio_s),
-                        "audio_s_per_s": per_s,
-                        "usd_per_audio_hour": metrics.usd_per_audio_hour(per_s),
-                    }
+    failure: Exception | None = None
+    with captured_stderr() as native:
+        try:
+            t0 = time.perf_counter()
+            session = create_session(args.provider, model_path, trt_cache)
+            session_s = time.perf_counter() - t0
+            # Without this, session.run() swallows a failing provider, switches to CUDA/CPU and
+            # retries once; the numbers would then belong to another provider.
+            session.disable_fallback()
+            used = session.get_providers()
+            wanted = model.FIRST_PROVIDER[args.provider]
+            if used[0] != wanted:
+                raise RuntimeError(f"providers assigned {used}, first one is not {wanted}")
+            names = {i.name for i in session.get_inputs()}
+            if names != EXPECTED_INPUTS:
+                raise SystemExit(
+                    f"graph inputs are {sorted(names)}; update EXPECTED_INPUTS and DATA.md"
                 )
-                if k < KEPT_PASSES:
-                    stem = model.OUT_DIR / f"{args.provider}-{item['id']}-r{k}"
-                    np.save(f"{stem}.npy", samples.astype(np.float32))
-                    if k == 0:
-                        write_wav(Path(f"{stem}.wav"), samples)
-        if session.get_providers() != used:
-            raise RuntimeError(f"providers changed during the run: {session.get_providers()}")
-        result.update(
-            status="ok",
-            providers_used=used,
-            cold_start={"session_s": session_s, "first_call_s": first_call_s},
-            node_placement=node_placement(args.provider, model_path, trt_cache),
-            warmup_passes=args.warmup,
-            timed_passes=args.runs,
-            rows=summarize_rows(prepared, per_text),
-        )
-    except SystemExit:
-        raise
-    except Exception as err:  # a provider that cannot run is a result, not a crash
-        if args.provider != "trt":
+
+            t0 = time.perf_counter()
+            session.run(None, prepared[0]["feeds"][0])
+            first_call_s = time.perf_counter() - t0
+            for _ in range(args.warmup):
+                for item in prepared:
+                    run_text(session, item["feeds"])
+
+            per_text: dict[str, list[dict]] = {item["id"]: [] for item in prepared}
+            model.OUT_DIR.mkdir(parents=True, exist_ok=True)
+            for k in range(args.runs):
+                for item in prepared:
+                    first, wall, waves = run_text(session, item["feeds"])
+                    samples = np.concatenate(waves)
+                    audio_s = len(samples) / metrics.SAMPLE_RATE
+                    per_s = metrics.audio_seconds_per_second(wall, audio_s)
+                    per_text[item["id"]].append(
+                        {
+                            "ttfa_ms": first * 1000,
+                            "wall_s": wall,
+                            "audio_s": audio_s,
+                            "rtf": metrics.real_time_factor(wall, audio_s),
+                            "audio_s_per_s": per_s,
+                            "usd_per_audio_hour": metrics.usd_per_audio_hour(per_s),
+                        }
+                    )
+                    if k < KEPT_PASSES:
+                        stem = model.OUT_DIR / f"{args.provider}-{item['id']}-r{k}"
+                        np.save(f"{stem}.npy", samples.astype(np.float32))
+                        if k == 0:
+                            write_wav(Path(f"{stem}.wav"), samples)
+            if session.get_providers() != used:
+                raise RuntimeError(f"providers changed during the run: {session.get_providers()}")
+            result.update(
+                status="ok",
+                providers_used=used,
+                cold_start={"session_s": session_s, "first_call_s": first_call_s},
+                node_placement=node_placement(args.provider, model_path, trt_cache),
+                warmup_passes=args.warmup,
+                timed_passes=args.runs,
+                rows=summarize_rows(prepared, per_text),
+            )
+        except SystemExit:
             raise
-        result.update(status="not completed", reason=f"{type(err).__name__}: {err}"[:2000], rows=[])
+        except Exception as err:  # a provider that cannot run is a result, not a crash
+            failure = err
+    if failure is not None:
+        errors = error_lines(native["text"])
+        if args.provider != "trt":
+            print(native["text"][-2000:], file=sys.stderr)
+            raise failure
+        reason = f"{type(failure).__name__}: {failure}"[:1500]
+        result.update(status="not completed", reason=reason, native_errors=errors, rows=[])
     meta["clocks_after"] = model.gpu_clocks()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2) + "\n")
