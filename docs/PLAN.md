@@ -44,7 +44,7 @@ Closed by commit a54f827 (results and logs); code and tests in 3ffc569 to 74198f
 - [x] model files fetched, SHA-256 and graph input names written into DATA.md
 - [x] `inference/texts.json` phonemes generated once by `inference/g2p.py`
 - [x] `cpu` and `cuda` runs — `results/inference-{cpu,cuda}.json` (plus `cuda-fp32`, TF32 off)
-- [x] output check — `results/inference-check.json` (T8.1–T8.6) written; T8.2 fails for both CUDA variants (SNR 10.7 to 12.9 dB and 22.6 to 23.0 dB against 30 dB), so both are marked not valid; see `docs/INFERENCE.md`
+- [x] output check — `results/inference-check.json` (T8.1–T8.6) written; T8.2 fails for both CUDA variants (SNR 10.7 to 12.9 dB and 22.6 to 23.0 dB against 30 dB), so under that rule both were marked not valid; rule C (SPEC 9 amendment of 2026-12-02, `results/inference-check-c.json`) replaces it for the label and both pass; see `docs/INFERENCE.md`
 - [x] `trt` inside its time box, recorded as not completed (TensorRT engine build fails; `docs/INFERENCE.md`)
 
 ## M6. Documents
@@ -67,5 +67,6 @@ Out of scope from the start, so that what is built is right:
 - Locked GPU clocks (needs root and changes the machine).
 - Kokoro: fp16 or int8 model variants, batching, concurrent streams, a server, streaming inside one sentence, voices other than `af_heart`, G2P speed.
 - TensorRT beyond its 60-minute time box.
+- Rule C uses one speech recogniser (`small.en`) and three short texts; a second recogniser, more texts and a listening test with several listeners are not done. The owner's listening check was informal and is not data.
 - Any comparison with other GPUs; all numbers are from one L4.
 - A faster softmax for very long rows (cache the row in shared memory, or split a row over several blocks): the one-block-per-row kernel reads a long row three times and is slow at 2048x32768 fp32 (`results/softmax.json`). No README row uses that shape.

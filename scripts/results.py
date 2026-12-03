@@ -211,20 +211,28 @@ def lookup(results: Path, cell: Cell, cache: dict[str, dict | None]) -> str:
 
 
 def _validity(results: Path, provider: str, cache: dict[str, dict | None]) -> str:
+    """Rule C (SPEC 9 amendment of 2026-12-02) decides when its file exists; rule A failure is said."""
     if provider == "cpu":
         return "reference"
-    key = "inference-check.json"
-    if key not in cache:
-        cache[key] = _load(results, key)
-    check = cache[key]
+    for key in ("inference-check.json", "inference-check-c.json"):
+        if key not in cache:
+            cache[key] = _load(results, key)
+    rule_a, rule_c = cache["inference-check.json"], cache["inference-check-c.json"]
     run = cache.setdefault(
         f"inference-{provider}.json", _load(results, f"inference-{provider}.json")
     )
     if run and run.get("status") == "not completed":
         return "not completed"
-    if not check or provider not in check.get("providers", {}):
-        return MISSING
-    return "matches CPU" if check["providers"][provider].get("valid") is True else "NOT VALID"
+    a = (rule_a or {}).get("providers", {}).get(provider)
+    c = (rule_c or {}).get("providers", {}).get(provider)
+    if c is None:
+        if a is None:
+            return MISSING
+        return "matches CPU" if a.get("valid") is True else "NOT VALID"
+    verdict = "VALID (rule C)" if c.get("valid") is True else "NOT VALID (rule C)"
+    if a is not None and a.get("valid") is not True:
+        verdict += ", rule A failed"
+    return verdict
 
 
 def build_table(results: Path) -> str:

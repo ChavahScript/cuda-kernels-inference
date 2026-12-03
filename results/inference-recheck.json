@@ -1,0 +1,491 @@
+{
+ "meta": {
+  "command": "for p in cpu cuda cuda-fp32: flock /tmp/gpu-timing.lock uv run --group inference python -m inference.run --provider $p --out results/inference-recheck-$p.json; the three files were then merged into this one (committed results untouched)",
+  "git": "f992562",
+  "date": "2026-12-03T03:50:32Z",
+  "note": "Re-timing of 2026-12-02/03, same protocol as the committed runs. Committed numbers are copied from results/inference-<provider>.json for comparison."
+ },
+ "providers": {
+  "cpu": {
+   "rows": {
+    "short": {
+     "ttfa_ms": {
+      "recheck": 1390.756164999857,
+      "committed": 1393.0463585000439
+     },
+     "rtf": {
+      "recheck": 0.3784379794557694,
+      "committed": 0.37906131931973497
+     },
+     "audio_s_per_s": {
+      "recheck": 2.642441192121555,
+      "committed": 2.6380956055241565
+     },
+     "usd_per_audio_hour": {
+      "recheck": 0.3045668858660032,
+      "committed": 0.30506854978852266
+     }
+    },
+    "medium": {
+     "ttfa_ms": {
+      "recheck": 1447.7330219999658,
+      "committed": 1448.7968630000978
+     },
+     "rtf": {
+      "recheck": 0.3760442197575814,
+      "committed": 0.37684391907071524
+     },
+     "audio_s_per_s": {
+      "recheck": 2.6592618171628053,
+      "committed": 2.6536187390714874
+     },
+     "usd_per_audio_hour": {
+      "recheck": 0.30264038806090143,
+      "committed": 0.3032839860681116
+     }
+    },
+    "long": {
+     "ttfa_ms": {
+      "recheck": 1406.6664874999333,
+      "committed": 1408.51952349999
+     },
+     "rtf": {
+      "recheck": 0.37645984870621196,
+      "committed": 0.3769007790707624
+     },
+     "audio_s_per_s": {
+      "recheck": 2.656325791013411,
+      "committed": 2.653218208199997
+     },
+     "usd_per_audio_hour": {
+      "recheck": 0.30297488623875934,
+      "committed": 0.30332974699614956
+     }
+    }
+   },
+   "full_run": {
+    "meta": {
+     "command": "python -m inference.run --provider cpu --out results/inference-recheck-cpu.json",
+     "git": "f992562",
+     "date": "2026-12-03T03:45:45Z",
+     "gpu": "NVIDIA L4",
+     "driver": "620.70.06",
+     "cuda": "Build cuda_13.5.r13.5/compiler.39125733_0",
+     "clocks_before": "2040 MHz, 6251 MHz, 37.94, 28.59 W",
+     "clocks_after": "2040 MHz, 6251 MHz, 38.03, 28.59 W"
+    },
+    "provider": "cpu",
+    "ort_version": "1.32.0",
+    "status": "ok",
+    "providers_used": [
+     "CPUExecutionProvider"
+    ],
+    "cold_start": {
+     "session_s": 1.1002175220000936,
+     "first_call_s": 1.4432205829998566
+    },
+    "node_placement": {
+     "CPUExecutionProvider": 2060
+    },
+    "warmup_passes": 3,
+    "timed_passes": 10,
+    "rows": [
+     {
+      "text": "short",
+      "sentences": 1,
+      "tokens_sha256": "b628d80a53ee7ed3ec558c06e9a852ff3ae68323d74a4310cbcd661b00b90833",
+      "dropped_chars": 0,
+      "ttfa_ms": 1390.756164999857,
+      "ttfa_ms_min": 1388.3131620000313,
+      "ttfa_ms_max": 1398.277433000203,
+      "wall_s": 1.3907595744999526,
+      "wall_s_min": 1.3883163319997038,
+      "wall_s_max": 1.3982808040000236,
+      "audio_s": 3.675,
+      "audio_s_min": 3.675,
+      "audio_s_max": 3.675,
+      "rtf": 0.3784379794557694,
+      "rtf_min": 0.3777731515645453,
+      "rtf_max": 0.38048457251701323,
+      "audio_s_per_s": 2.642441192121555,
+      "audio_s_per_s_min": 2.6282274558064644,
+      "audio_s_per_s_max": 2.6470912394343165,
+      "usd_per_audio_hour": 0.3045668858660032,
+      "usd_per_audio_hour_min": 0.304031832379146,
+      "usd_per_audio_hour_max": 0.30621398396169225
+     },
+     {
+      "text": "medium",
+      "sentences": 3,
+      "tokens_sha256": "1c78f1a27ef755e3f09afebd8a6de0a69f3283952f6e842df0a95a7ff6819869",
+      "dropped_chars": 0,
+      "ttfa_ms": 1447.7330219999658,
+      "ttfa_ms_min": 1445.1687179998771,
+      "ttfa_ms_max": 1460.9532280001076,
+      "wall_s": 4.653547219500069,
+      "wall_s_min": 4.650414509999791,
+      "wall_s_max": 4.6665437790002215,
+      "audio_s": 12.375,
+      "audio_s_min": 12.375,
+      "audio_s_max": 12.375,
+      "rtf": 0.3760442197575814,
+      "rtf_min": 0.37579107151513463,
+      "rtf_max": 0.37709444678789666,
+      "audio_s_per_s": 2.6592618171628053,
+      "audio_s_per_s_min": 2.651855545787094,
+      "audio_s_per_s_max": 2.661053111156011,
+      "usd_per_audio_hour": 0.30264038806090143,
+      "usd_per_audio_hour_min": 0.3024366543553803,
+      "usd_per_audio_hour_max": 0.3034856107748992
+     },
+     {
+      "text": "long",
+      "sentences": 8,
+      "tokens_sha256": "8a40002827abfbac8de696ef0be6f0a85f55429ff60a0e2c36ac408f54155163",
+      "dropped_chars": 0,
+      "ttfa_ms": 1406.6664874999333,
+      "ttfa_ms_min": 1405.4677980002452,
+      "ttfa_ms_max": 1410.7107569998334,
+      "wall_s": 13.166683208499762,
+      "wall_s_min": 13.160893251999823,
+      "wall_s_max": 13.290629852000166,
+      "audio_s": 34.975,
+      "audio_s_min": 34.975,
+      "audio_s_max": 34.975,
+      "rtf": 0.37645984870621196,
+      "rtf_min": 0.37629430313080264,
+      "rtf_max": 0.3800037127090826,
+      "audio_s_per_s": 2.656325791013411,
+      "audio_s_per_s_min": 2.6315532363378895,
+      "audio_s_per_s_max": 2.6574943911717757,
+      "usd_per_audio_hour": 0.30297488623875934,
+      "usd_per_audio_hour_min": 0.30284165515967,
+      "usd_per_audio_hour_max": 0.3058269879882697
+     }
+    ]
+   }
+  },
+  "cuda": {
+   "rows": {
+    "short": {
+     "ttfa_ms": {
+      "recheck": 153.89457850005783,
+      "committed": 156.63021649993425
+     },
+     "rtf": {
+      "recheck": 0.04187904870755088,
+      "committed": 0.04262128190478872
+     },
+     "audio_s_per_s": {
+      "recheck": 23.878298778842748,
+      "committed": 23.462471748022452
+     },
+     "usd_per_audio_hour": {
+      "recheck": 0.03370425839983695,
+      "committed": 0.03430160767697396
+     }
+    },
+    "medium": {
+     "ttfa_ms": {
+      "recheck": 157.7000405002309,
+      "committed": 160.12527449993286
+     },
+     "rtf": {
+      "recheck": 0.039103160000002274,
+      "committed": 0.03962565503030474
+     },
+     "audio_s_per_s": {
+      "recheck": 25.573384618534934,
+      "committed": 25.236182507800336
+     },
+     "usd_per_audio_hour": {
+      "recheck": 0.03147022316800184,
+      "committed": 0.031890727168389255
+     }
+    },
+    "long": {
+     "ttfa_ms": {
+      "recheck": 157.46745000001283,
+      "committed": 159.46265949992267
+     },
+     "rtf": {
+      "recheck": 0.03753546620442763,
+      "committed": 0.03805606258756753
+     },
+     "audio_s_per_s": {
+      "recheck": 26.641470085150274,
+      "committed": 26.277046408627896
+     },
+     "usd_per_audio_hour": {
+      "recheck": 0.03020854320132335,
+      "committed": 0.03062751917047435
+     }
+    }
+   },
+   "full_run": {
+    "meta": {
+     "command": "python -m inference.run --provider cuda --out results/inference-recheck-cuda.json",
+     "git": "f992562",
+     "date": "2026-12-03T03:49:59Z",
+     "gpu": "NVIDIA L4",
+     "driver": "620.70.06",
+     "cuda": "Build cuda_13.5.r13.5/compiler.39125733_0",
+     "clocks_before": "2040 MHz, 6251 MHz, 38.09, 28.58 W",
+     "clocks_after": "2040 MHz, 6251 MHz, 41.00, 35.13 W"
+    },
+    "provider": "cuda",
+    "ort_version": "1.32.0",
+    "status": "ok",
+    "providers_used": [
+     "CUDAExecutionProvider",
+     "CPUExecutionProvider"
+    ],
+    "cold_start": {
+     "session_s": 3.140875896000125,
+     "first_call_s": 1.5425588409998454
+    },
+    "node_placement": {
+     "CPUExecutionProvider": 182,
+     "CUDAExecutionProvider": 1895
+    },
+    "warmup_passes": 3,
+    "timed_passes": 10,
+    "rows": [
+     {
+      "text": "short",
+      "sentences": 1,
+      "tokens_sha256": "b628d80a53ee7ed3ec558c06e9a852ff3ae68323d74a4310cbcd661b00b90833",
+      "dropped_chars": 0,
+      "ttfa_ms": 153.89457850005783,
+      "ttfa_ms_min": 153.23147199978848,
+      "ttfa_ms_max": 155.42008500005977,
+      "wall_s": 0.1539055040002495,
+      "wall_s_min": 0.15323557200008509,
+      "wall_s_max": 0.1554240150003352,
+      "audio_s": 3.675,
+      "audio_s_min": 3.675,
+      "audio_s_max": 3.675,
+      "rtf": 0.04187904870755088,
+      "rtf_min": 0.04169675428573744,
+      "rtf_max": 0.04229224897968305,
+      "audio_s_per_s": 23.878298778842748,
+      "audio_s_per_s_min": 23.644994629639918,
+      "audio_s_per_s_max": 23.982682036765976,
+      "usd_per_audio_hour": 0.03370425839983695,
+      "usd_per_audio_hour_min": 0.03355754784916149,
+      "usd_per_audio_hour_max": 0.03403680197884892
+     },
+     {
+      "text": "medium",
+      "sentences": 3,
+      "tokens_sha256": "1c78f1a27ef755e3f09afebd8a6de0a69f3283952f6e842df0a95a7ff6819869",
+      "dropped_chars": 0,
+      "ttfa_ms": 157.7000405002309,
+      "ttfa_ms_min": 156.34412400004294,
+      "ttfa_ms_max": 158.16339899993181,
+      "wall_s": 0.4839016050000282,
+      "wall_s_min": 0.47853905100009797,
+      "wall_s_max": 0.48529099200004566,
+      "audio_s": 12.375,
+      "audio_s_min": 12.375,
+      "audio_s_max": 12.375,
+      "rtf": 0.039103160000002274,
+      "rtf_min": 0.03866982230303822,
+      "rtf_max": 0.03921543369697339,
+      "audio_s_per_s": 25.573384618534934,
+      "audio_s_per_s_min": 25.500164239600878,
+      "audio_s_per_s_max": 25.859958501061737,
+      "usd_per_audio_hour": 0.03147022316800184,
+      "usd_per_audio_hour_min": 0.031121472989485158,
+      "usd_per_audio_hour_max": 0.03156058103932418
+     },
+     {
+      "text": "long",
+      "sentences": 8,
+      "tokens_sha256": "8a40002827abfbac8de696ef0be6f0a85f55429ff60a0e2c36ac408f54155163",
+      "dropped_chars": 0,
+      "ttfa_ms": 157.46745000001283,
+      "ttfa_ms_min": 156.09025799994924,
+      "ttfa_ms_max": 158.5066149996237,
+      "wall_s": 1.3128029304998563,
+      "wall_s_min": 1.3070030039998528,
+      "wall_s_max": 1.3173505609997846,
+      "audio_s": 34.975,
+      "audio_s_min": 34.975,
+      "audio_s_max": 34.975,
+      "rtf": 0.03753546620442763,
+      "rtf_min": 0.037369635568258834,
+      "rtf_max": 0.037665491379550664,
+      "audio_s_per_s": 26.641470085150274,
+      "audio_s_per_s_min": 26.549500972206076,
+      "audio_s_per_s_max": 26.75969366020213,
+      "usd_per_audio_hour": 0.03020854320132335,
+      "usd_per_audio_hour_min": 0.030075082705334707,
+      "usd_per_audio_hour_max": 0.030313187462262376
+     }
+    ]
+   }
+  },
+  "cuda-fp32": {
+   "rows": {
+    "short": {
+     "ttfa_ms": {
+      "recheck": 153.78949299997657,
+      "committed": 153.79222649994517
+     },
+     "rtf": {
+      "recheck": 0.041848436190515974,
+      "committed": 0.04184918000003124
+     },
+     "audio_s_per_s": {
+      "recheck": 23.89575778800358,
+      "committed": 23.895335239964147
+     },
+     "usd_per_audio_hour": {
+      "recheck": 0.03367962144612725,
+      "committed": 0.03368022006402514
+     }
+    },
+    "medium": {
+     "ttfa_ms": {
+      "recheck": 158.20733750001637,
+      "committed": 157.67088500001591
+     },
+     "rtf": {
+      "recheck": 0.03928217131312586,
+      "committed": 0.03907926343436893
+     },
+     "audio_s_per_s": {
+      "recheck": 25.456925035770183,
+      "committed": 25.58903135885663
+     },
+     "usd_per_audio_hour": {
+      "recheck": 0.031614291472803695,
+      "committed": 0.03145099121198011
+     }
+    },
+    "long": {
+     "ttfa_ms": {
+      "recheck": 158.1511204999515,
+      "committed": 157.57757850019516
+     },
+     "rtf": {
+      "recheck": 0.037757268963539425,
+      "committed": 0.037570842844884475
+     },
+     "audio_s_per_s": {
+      "recheck": 26.48496644303225,
+      "committed": 26.6163852428353
+     },
+     "usd_per_audio_hour": {
+      "recheck": 0.030387050061856533,
+      "committed": 0.030237014321563026
+     }
+    }
+   },
+   "full_run": {
+    "meta": {
+     "command": "python -m inference.run --provider cuda-fp32 --out results/inference-recheck-cuda-fp32.json",
+     "git": "f992562",
+     "date": "2026-12-03T03:50:32Z",
+     "gpu": "NVIDIA L4",
+     "driver": "620.70.06",
+     "cuda": "Build cuda_13.5.r13.5/compiler.39125733_0",
+     "clocks_before": "2040 MHz, 6251 MHz, 40.62, 29.40 W",
+     "clocks_after": "2040 MHz, 6251 MHz, 43.38, 42.56 W"
+    },
+    "provider": "cuda-fp32",
+    "ort_version": "1.32.0",
+    "status": "ok",
+    "providers_used": [
+     "CUDAExecutionProvider",
+     "CPUExecutionProvider"
+    ],
+    "cold_start": {
+     "session_s": 0.9164331100000709,
+     "first_call_s": 0.4683563589996993
+    },
+    "node_placement": {
+     "CPUExecutionProvider": 182,
+     "CUDAExecutionProvider": 1895
+    },
+    "warmup_passes": 3,
+    "timed_passes": 10,
+    "rows": [
+     {
+      "text": "short",
+      "sentences": 1,
+      "tokens_sha256": "b628d80a53ee7ed3ec558c06e9a852ff3ae68323d74a4310cbcd661b00b90833",
+      "dropped_chars": 0,
+      "ttfa_ms": 153.78949299997657,
+      "ttfa_ms_min": 152.07655999984127,
+      "ttfa_ms_max": 157.11184500014497,
+      "wall_s": 0.1537930030001462,
+      "wall_s_min": 0.1520795299998099,
+      "wall_s_max": 0.15711617500028296,
+      "audio_s": 3.675,
+      "audio_s_min": 3.675,
+      "audio_s_max": 3.675,
+      "rtf": 0.041848436190515974,
+      "rtf_min": 0.04138218503396188,
+      "rtf_max": 0.04275270068034911,
+      "audio_s_per_s": 23.89575778800358,
+      "audio_s_per_s_min": 23.390335208920284,
+      "audio_s_per_s_max": 24.164987884987504,
+      "usd_per_audio_hour": 0.03367962144612725,
+      "usd_per_audio_hour_min": 0.03330438251533252,
+      "usd_per_audio_hour_max": 0.03440737350754496
+     },
+     {
+      "text": "medium",
+      "sentences": 3,
+      "tokens_sha256": "1c78f1a27ef755e3f09afebd8a6de0a69f3283952f6e842df0a95a7ff6819869",
+      "dropped_chars": 0,
+      "ttfa_ms": 158.20733750001637,
+      "ttfa_ms_min": 156.57135900028152,
+      "ttfa_ms_max": 161.97246399997312,
+      "wall_s": 0.48611686999993253,
+      "wall_s_min": 0.4807895680000911,
+      "wall_s_max": 0.4945554959999754,
+      "audio_s": 12.375,
+      "audio_s_min": 12.375,
+      "audio_s_max": 12.375,
+      "rtf": 0.03928217131312586,
+      "rtf_min": 0.03885168226263362,
+      "rtf_max": 0.039964080484846495,
+      "audio_s_per_s": 25.456925035770183,
+      "audio_s_per_s_min": 25.02246987464601,
+      "audio_s_per_s_max": 25.738911206987037,
+      "usd_per_audio_hour": 0.031614291472803695,
+      "usd_per_audio_hour_min": 0.03126783388496754,
+      "usd_per_audio_hour_max": 0.03216309197420446
+     },
+     {
+      "text": "long",
+      "sentences": 8,
+      "tokens_sha256": "8a40002827abfbac8de696ef0be6f0a85f55429ff60a0e2c36ac408f54155163",
+      "dropped_chars": 0,
+      "ttfa_ms": 158.1511204999515,
+      "ttfa_ms_min": 155.83308400027818,
+      "ttfa_ms_max": 160.348611000245,
+      "wall_s": 1.3205604819997916,
+      "wall_s_min": 1.304297814000165,
+      "wall_s_max": 1.3340675060003377,
+      "audio_s": 34.975,
+      "audio_s_min": 34.975,
+      "audio_s_max": 34.975,
+      "rtf": 0.037757268963539425,
+      "rtf_min": 0.03729228917798899,
+      "rtf_max": 0.03814345978557077,
+      "audio_s_per_s": 26.48496644303225,
+      "audio_s_per_s_min": 26.21681424867202,
+      "audio_s_per_s_max": 26.8151948309526,
+      "usd_per_audio_hour": 0.030387050061856533,
+      "usd_per_audio_hour_min": 0.03001283433044554,
+      "usd_per_audio_hour_max": 0.030697856435427356
+     }
+    ]
+   }
+  }
+ }
+}

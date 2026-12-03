@@ -1,0 +1,129 @@
+{
+  "meta": {
+    "command": "python -m inference.check_c gpu --out results/inference-check-c.json",
+    "git": "f992562",
+    "date": "2026-12-03T03:39:08Z",
+    "asr": {
+      "package": "faster-whisper",
+      "model": "small.en",
+      "device": "cpu",
+      "compute_type": "float32",
+      "beam_size": 5,
+      "temperature": 0.0,
+      "condition_on_previous_text": false,
+      "language": "en",
+      "vad_filter": false
+    }
+  },
+  "rule": "C",
+  "thresholds": {
+    "logmel_max_db": 0.4206030224471027,
+    "wer_max": 0.02,
+    "duration_max_rel": 0.01,
+    "cpu_vs_cpu_max_logmel_db": 0.21030151122355134,
+    "cpu_vs_cpu_max_wer": 0.0,
+    "mel_factor": 2.0,
+    "wer_margin": 0.02
+  },
+  "reference_transcripts": {
+    "short": "The quick test sentence checks how fast the first sound arrives.",
+    "medium": "Graphics processors run thousands of threads at once. A speech model turns a line of text into sound in a single pass. This sentence is here to make the clip a few seconds longer.",
+    "long": "Text-to-speech is a common job for a small GPU. The model reads phonemes, predicts how long each one should last, and then builds a waveform from that plan. On a processor, the same work runs on a handful of cores. On a graphics card, it spreads across many more. Whether that is faster depends on how much of the model fits the card's strengths. Short clips may be dominated by fixed costs, such as copying data and launching work. Longer clips give the card more to do at once. This paragraph exists to measure the difference."
+  },
+  "providers": {
+    "cuda": {
+      "valid": true,
+      "per_text": [
+        {
+          "text": "short",
+          "samples_ref": 88200,
+          "samples_test": 88200,
+          "duration_diff_rel": 0.0,
+          "transcript": "The quick test sentence checks how fast the first sound arrives.",
+          "wer": 0.0,
+          "logmel_distance_db": 0.4162698926337812,
+          "snr_db": 12.262683495497125,
+          "pass_logmel": true,
+          "pass_wer": true,
+          "pass_duration": true,
+          "pass": true
+        },
+        {
+          "text": "medium",
+          "samples_ref": 297000,
+          "samples_test": 297000,
+          "duration_diff_rel": 0.0,
+          "transcript": "Graphics processors run thousands of threads at once. A speech model turns a line of text into sound in a single pass. This sentence is here to make the clip a few seconds longer.",
+          "wer": 0.0,
+          "logmel_distance_db": 0.39566220207021024,
+          "snr_db": 12.851323924155643,
+          "pass_logmel": true,
+          "pass_wer": true,
+          "pass_duration": true,
+          "pass": true
+        },
+        {
+          "text": "long",
+          "samples_ref": 839400,
+          "samples_test": 839400,
+          "duration_diff_rel": 0.0,
+          "transcript": "Text-to-speech is a common job for a small GPU. The model reads phonemes, predicts how long each one should last, and then builds a waveform from that plan. On a processor, the same work runs on a handful of cores. On a graphics card, it spreads across many more. Whether that is faster depends on how much of the model fits the card's strengths. Short clips may be dominated by fixed costs, such as copying data and launching work. Longer clips give the card more to do at once. This paragraph exists to measure the difference.",
+          "wer": 0.0,
+          "logmel_distance_db": 0.40947197360550086,
+          "snr_db": 10.691652513080662,
+          "pass_logmel": true,
+          "pass_wer": true,
+          "pass_duration": true,
+          "pass": true
+        }
+      ]
+    },
+    "cuda-fp32": {
+      "valid": true,
+      "per_text": [
+        {
+          "text": "short",
+          "samples_ref": 88200,
+          "samples_test": 88200,
+          "duration_diff_rel": 0.0,
+          "transcript": "The quick test sentence checks how fast the first sound arrives.",
+          "wer": 0.0,
+          "logmel_distance_db": 0.2889145155006215,
+          "snr_db": 22.60268702812152,
+          "pass_logmel": true,
+          "pass_wer": true,
+          "pass_duration": true,
+          "pass": true
+        },
+        {
+          "text": "medium",
+          "samples_ref": 297000,
+          "samples_test": 297000,
+          "duration_diff_rel": 0.0,
+          "transcript": "Graphics processors run thousands of threads at once. A speech model turns a line of text into sound in a single pass. This sentence is here to make the clip a few seconds longer.",
+          "wer": 0.0,
+          "logmel_distance_db": 0.26580585597915496,
+          "snr_db": 22.91612339619206,
+          "pass_logmel": true,
+          "pass_wer": true,
+          "pass_duration": true,
+          "pass": true
+        },
+        {
+          "text": "long",
+          "samples_ref": 839400,
+          "samples_test": 839400,
+          "duration_diff_rel": 0.0,
+          "transcript": "Text-to-speech is a common job for a small GPU. The model reads phonemes, predicts how long each one should last, and then builds a waveform from that plan. On a processor, the same work runs on a handful of cores. On a graphics card, it spreads across many more. Whether that is faster depends on how much of the model fits the card's strengths. Short clips may be dominated by fixed costs, such as copying data and launching work. Longer clips give the card more to do at once. This paragraph exists to measure the difference.",
+          "wer": 0.0,
+          "logmel_distance_db": 0.25327495242370335,
+          "snr_db": 23.006358811904022,
+          "pass_logmel": true,
+          "pass_wer": true,
+          "pass_duration": true,
+          "pass": true
+        }
+      ]
+    }
+  }
+}

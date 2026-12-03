@@ -56,3 +56,15 @@ def test_invalid_provider_is_flagged(tmp_path):
     )
     table = results.build_table(tmp_path)
     assert "| GPU, CUDA provider | [X] | [X] | [X] | [X] | NOT VALID |" in table
+
+
+def test_rule_c_decides_and_rule_a_failure_stays_visible(tmp_path):
+    """SPEC 9 amendment: rule C gives the label; a failed rule A is still said."""
+    (tmp_path / "inference-check.json").write_text(
+        json.dumps({"providers": {"cuda": {"valid": False}}})
+    )
+    (tmp_path / "inference-check-c.json").write_text(
+        json.dumps({"providers": {"cuda": {"valid": True}}})
+    )
+    table = results.build_table(tmp_path)
+    assert "| VALID (rule C), rule A failed |" in table

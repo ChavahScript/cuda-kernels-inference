@@ -45,8 +45,8 @@ All rows are the `long` text (8 sentences, 34.975 s of audio), medians of 10 tim
 | Provider | Time to first audio (ms) | RTF | Audio s per wall s | $ per audio hour | Output check | File |
 |---|---|---|---|---|---|---|
 | `cpu` (4 vCPUs) | 1408.5 | 0.377 | 2.65 | 0.3033 | reference | `results/inference-cpu.json` |
-| `cuda` | 159.5 | 0.038 | 26.28 | 0.0306 | not valid | `results/inference-cuda.json` |
-| `cuda-fp32` (TF32 off) | 157.6 | 0.038 | 26.62 | 0.0302 | not valid | `results/inference-cuda-fp32.json` |
+| `cuda` | 159.5 | 0.038 | 26.28 | 0.0306 | valid (rule C), rule A failed | `results/inference-cuda.json` |
+| `cuda-fp32` (TF32 off) | 157.6 | 0.038 | 26.62 | 0.0302 | valid (rule C), rule A failed | `results/inference-cuda-fp32.json` |
 | `trt` | not completed | | | | | `results/inference-trt.json` |
 
 - Throughput of `cuda` over `cpu`: 26.28 / 2.65 = 9.9 times; dollars per audio hour 0.3033 / 0.0306 = 9.9 times. The price is the same instance's hourly rate in both rows (SPEC 9), so the cost ratio is the throughput ratio. A CPU-only instance would change the CPU figure.
@@ -56,7 +56,9 @@ All rows are the `long` text (8 sentences, 34.975 s of audio), medians of 10 tim
 - Spread: min and max of every metric are in the files. `cpu` `long` has one slow pass (RTF max 0.6753 against a median of 0.3769); the host's 4 vCPUs are shared with whatever else runs on the host, which `flock` does not cover for non-timed work. The median is not affected.
 - ONNX Runtime 1.32.0 (`onnxruntime-gpu`, built for CUDA 13.0, run against the CUDA 13.5 libraries on the host). Clocks before and after each run are in `meta`; the SM clock stayed at 2040 MHz.
 
-## Output check: both CUDA variants fail the threshold fixed in SPEC 9
+## Output check: rule A fails, rule C passes
+
+The first part below is the check as run under rule A and is kept as it was written; the rule C section after it supersedes the labels (SPEC 9, amendment of 2026-12-02).
 
 `results/inference-check.json`:
 
@@ -65,7 +67,29 @@ All rows are the `long` text (8 sentences, 34.975 s of audio), medians of 10 tim
 - **SNR against `cpu`:** `cuda` 12.26, 12.85 and 10.69 dB (short, medium, long); `cuda-fp32` 22.60, 22.92 and 23.01 dB. Both are below 30 dB, so **both are marked not valid** by the rule written before any run, and their speed numbers stay in the table with that label. The threshold was not changed after seeing this.
 - **What the failure means.** ONNX Runtime enables TF32 by default for the CUDA provider; turning it off (`cuda-fp32`, option `use_tf32: 0`) takes the SNR from about 12 dB to about 23 dB and leaves the speed unchanged (26.28 against 26.62 audio s per wall s). The log-mel distance, which compares spectra and ignores phase, is small for both: 0.41 / 0.40 / 0.41 dB for `cuda` and 0.29 / 0.27 / 0.25 dB for `cuda-fp32`. A likely reason (not tested) is that the vocoder builds a sine excitation from a running phase sum (the graph has `Sin` and `CumSum` operators), so tiny rounding differences turn into phase offsets that SNR punishes and a magnitude spectrum does not see.
 - **Yardstick (`results/inference-sensitivity.json`).** The same CPU provider, same tokens, a different arithmetic order: with one thread instead of four the SNR against the reference is 36.3, 117.5 and 40.0 dB; with graph optimisation switched off (different operator fusion) it is 25.4, 26.1 and 26.3 dB. So a correct CPU run with a different fusion pattern already lands below 30 dB; the `cuda-fp32` figure of about 23 dB is of the same order. This does not make the GPU audio valid under the rule as written. It says the 30 dB bar is stricter than the model's own sensitivity to operator order, which is a question for the specification (an alternative, a rule C using the log-mel distance with the CPU-versus-CPU-without-fusion spread as its yardstick, would need to be written down and decided before it is applied). It is not applied here.
-- Nobody listened to the audio files in `inference/out/` as part of this work; that check is open.
+- Listening: on 2026-12-02 the owner listened to the CPU and CUDA pairs (short, medium, long) and reports they sound the same. That is a note, not part of any rule.
+
+### Rule C (written and its thresholds fixed before any CPU-versus-GPU number under it)
+
+Why: rule A fails a correct CPU run (graph optimisation off, 25.4 to 26.3 dB), so it cannot separate right from wrong for this vocoder. Rule C compares log-mel distance, transcripts (faster-whisper `small.en`, CPU fp32) and duration; the thresholds come only from CPU-versus-CPU runs (one thread, two threads, graph optimisation off, basic graph optimisation) plus a declared margin. Files: `results/inference-check-c-cpu.json` (yardstick), `results/inference-check-c.json` (providers). Commit `f992562` holds the amendment and the CPU file; the GPU file was computed after it.
+
+- **Thresholds:** log-mel distance at most 0.4206 dB (2 times the largest CPU-versus-CPU distance, 0.2103 dB); word error rate at most 0.02 (CPU variants all gave 0, plus 0.02); durations within 1 %.
+- **Measured, `cuda`:** log-mel 0.416 / 0.396 / 0.410 dB (short, medium, long); word error rate 0 for all three; durations equal. Passes. The log-mel margin is thin: 0.416 against 0.4206. The distances had been seen under rule A before the factor 2 was chosen, which the amendment says.
+- **Measured, `cuda-fp32`:** log-mel 0.289 / 0.266 / 0.253 dB; word error rate 0; durations equal. Passes.
+- **What this does not show:** one recogniser on three short texts, a word error rate of 0 on short texts has little resolution, and the check is blind to artefacts that neither the mel envelope nor the recogniser notices. `trt` did not run, so it has no rule C row.
+- **Environment note.** `faster-whisper` depends on the CPU package `onnxruntime`, which replaces the files of `onnxruntime-gpu` in the same environment. The `check_c` runs used that environment (CPU variants ran on the CPU build 1.32.0; their numbers equal the earlier sensitivity file). The timing runs below were made after `uv sync --group inference --reinstall-package onnxruntime-gpu`, which restored the CUDA provider. Do not put the `asr` group in the environment used for timing.
+
+## Re-timing of 2026-12-02 (`results/inference-recheck.json`)
+
+Same protocol and commands as the committed runs (`inference.run`, `flock /tmp/gpu-timing.lock`), repository commit `f992562`, written to separate files; the committed results are untouched. `long` text, medians:
+
+| Provider | Time to first audio, recheck / committed (ms) | RTF | Audio s per wall s | $ per audio hour |
+|---|---|---|---|---|
+| `cpu` | 1406.7 / 1408.5 | 0.3765 / 0.3769 | 2.656 / 2.653 | 0.3030 / 0.3033 |
+| `cuda` | 157.5 / 159.5 | 0.0375 / 0.0381 | 26.64 / 26.28 | 0.0302 / 0.0306 |
+| `cuda-fp32` | 158.2 / 157.6 | 0.0378 / 0.0376 | 26.49 / 26.62 | 0.0304 / 0.0302 |
+
+The runs repeat within about 1.4 % (throughput) and 1.3 % (time to first audio). Throughput of `cuda` over `cpu` is 26.64 / 2.656 = 10.0 times in the recheck (9.9 committed). The README table still shows the committed run.
 
 ## TensorRT: not completed
 
