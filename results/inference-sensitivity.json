@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "command": "python -m inference.sensitivity --out results/inference-sensitivity.json",
+    "git": "76befe4",
+    "date": "2026-12-03T00:00:25Z"
+  },
+  "variants": {
+    "cpu_1_thread": [
+      {
+        "text": "short",
+        "samples_equal": true,
+        "snr_db": 36.340146124273595,
+        "logmel_distance_db": 0.033631110650483055
+      },
+      {
+        "text": "medium",
+        "samples_equal": true,
+        "snr_db": 117.49322348235069,
+        "logmel_distance_db": 3.017352741302118e-05
+      },
+      {
+        "text": "long",
+        "samples_equal": true,
+        "snr_db": 39.977039941876484,
+        "logmel_distance_db": 0.016799144509357104
+      }
+    ],
+    "cpu_no_graph_optimisation": [
+      {
+        "text": "short",
+        "samples_equal": true,
+        "snr_db": 25.359264113763963,
+        "logmel_distance_db": 0.21030151122355134
+      },
+      {
+        "text": "medium",
+        "samples_equal": true,
+        "snr_db": 26.053685590309975,
+        "logmel_distance_db": 0.17495683012999844
+      },
+      {
+        "text": "long",
+        "samples_equal": true,
+        "snr_db": 26.2849150095221,
+        "logmel_distance_db": 0.17341078158860615
+      }
+    ]
+  }
+}

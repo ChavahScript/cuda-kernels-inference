@@ -1,0 +1,119 @@
+{
+  "meta": {
+    "command": "python -m inference.check --out results/inference-check.json",
+    "git": "76befe4",
+    "date": "2026-12-03T00:00:24Z",
+    "thresholds": {
+      "snr_min_db": 30.0,
+      "rule_b": "logmel <= 1.5 x cpu-vs-cpu + 0.1 dB"
+    }
+  },
+  "rule": "A",
+  "random_ops": [],
+  "cpu_determinism": {
+    "short": {
+      "bitwise_equal": true,
+      "samples": [
+        88200,
+        88200
+      ],
+      "logmel_distance_db": 0.0
+    },
+    "medium": {
+      "bitwise_equal": true,
+      "samples": [
+        297000,
+        297000
+      ],
+      "logmel_distance_db": 0.0
+    },
+    "long": {
+      "bitwise_equal": true,
+      "samples": [
+        839400,
+        839400
+      ],
+      "logmel_distance_db": 0.0
+    }
+  },
+  "providers": {
+    "cuda": {
+      "valid": false,
+      "providers_used": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "per_text": [
+        {
+          "text": "short",
+          "tokens_equal": true,
+          "samples_cpu": 88200,
+          "samples_gpu": 88200,
+          "samples_equal": true,
+          "snr_db": 12.262683495618525,
+          "logmel_distance_db": 0.41626989381259594,
+          "pass": false
+        },
+        {
+          "text": "medium",
+          "tokens_equal": true,
+          "samples_cpu": 297000,
+          "samples_gpu": 297000,
+          "samples_equal": true,
+          "snr_db": 12.851323925161902,
+          "logmel_distance_db": 0.3956622101276259,
+          "pass": false
+        },
+        {
+          "text": "long",
+          "tokens_equal": true,
+          "samples_cpu": 839400,
+          "samples_gpu": 839400,
+          "samples_equal": true,
+          "snr_db": 10.659344726265235,
+          "logmel_distance_db": 0.4099073332255542,
+          "pass": false
+        }
+      ]
+    },
+    "cuda-fp32": {
+      "valid": false,
+      "providers_used": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "per_text": [
+        {
+          "text": "short",
+          "tokens_equal": true,
+          "samples_cpu": 88200,
+          "samples_gpu": 88200,
+          "samples_equal": true,
+          "snr_db": 22.60268702784537,
+          "logmel_distance_db": 0.28891451624082726,
+          "pass": false
+        },
+        {
+          "text": "medium",
+          "tokens_equal": true,
+          "samples_cpu": 297000,
+          "samples_gpu": 297000,
+          "samples_equal": true,
+          "snr_db": 22.916123394229217,
+          "logmel_distance_db": 0.2658058558272782,
+          "pass": false
+        },
+        {
+          "text": "long",
+          "tokens_equal": true,
+          "samples_cpu": 839400,
+          "samples_gpu": 839400,
+          "samples_equal": true,
+          "snr_db": 23.06511240785497,
+          "logmel_distance_db": 0.253597214963122,
+          "pass": false
+        }
+      ]
+    }
+  }
+}
