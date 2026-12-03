@@ -43,7 +43,7 @@ All versions: `C[M][N] = A[M][K] * B[K][N]`, fp16 in, fp32 accumulate and output
 
 ## What the measurements say
 
-All figures are in `results/`; the commands that write them are in SPEC 10 and in `docs/log-kernels.md`.
+All figures are in `results/`; the commands that write them are in SPEC 10 and in `LOG.md`.
 
 - **Memory-bound kernels.** At the shapes README uses (`8192x4096`) softmax and LayerNorm run at roughly the copy bandwidth of the card (`results/softmax.json`, `results/layernorm.json`, field `pct_copy`), and `results/ncu/summary.json` shows DRAM throughput above 90 % of peak for them. The shapes with an output smaller than the L2 cache exceed 100 % because their writes are not drained inside the timed call (SPEC 7, rows marked `output_fits_l2`). The reduction is held to the read bandwidth (`pct_read`).
 - **Long rows.** Softmax fp32 at `2048x32768` is far from the copy bandwidth (`results/softmax.json`): a block of 256 threads owns a 128 KiB row and reads it three times. This is a known limit of the one-block-per-row design, not tuned away.

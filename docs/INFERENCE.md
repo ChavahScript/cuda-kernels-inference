@@ -82,5 +82,5 @@ Box: the SPEC says 60 minutes, the brief for this build said 45; the work took r
 - The GPU host had no `uv`; it was installed with `pip install --user uv`. `misaki[en]` installed `en-core-web-sm` (a spaCy model wheel) from the spaCy GitHub release, as its own installer does, plus PyTorch as a dependency; none of that is used by a timed path. `espeakng-loader` 0.2.4 provided the espeak fallback.
 - `onnx` was added to the `inference` dependency group for the operator scan of the graph (rule A or B); it is used only by `inference/check.py`.
 - Pinned inputs are in [DATA.md](DATA.md): revision `1939ad2a8e416c0acfeecc08a694d14ef25f2231`, file hashes, graph inputs and output.
-- The `cpu` file was written by commit `76befe4`, the `cuda`, `cuda-fp32` and `trt` files by `931a1cd`; between them only the failure handling of `inference/run.py` changed (see `docs/log-inference.md`).
+- The `cpu` file was written by commit `76befe4`, the `cuda`, `cuda-fp32` and `trt` files by `931a1cd`; between them only the failure handling of `inference/run.py` changed (see `LOG.md`).
 - Single stream, batch 1, one voice, fp32: this is a latency set-up on one L4, not a throughput study.

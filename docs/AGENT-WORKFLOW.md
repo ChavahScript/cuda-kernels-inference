@@ -1,38 +1,44 @@
 # Engineering workflow
 
-The specification, the code, the tests and the documents of this repository were written by AI coding agents (Claude Code sessions), each in a separate session with its own brief, under written rules. The owner chose the project and its scope, set the rules, decides what is merged and answers for the code. Commit messages carry no co-author line (owner, 2026-12-02); this document is the record of how agents were used.
+The specification, the code, the tests and the documents of this repository were written by AI coding agents (Claude Code sessions), each in a separate session with its own brief, under written rules ([CLAUDE.md](../CLAUDE.md)). The owner chose the project and its scope, set the rules, decides what is merged, studies the code and answers for it. Commit messages carry no co-author line (owner, 2026-12-02); this document is the record of how agents were used.
 
-The problem this workflow addresses: an agent can produce a kernel, its tests and a convincing benchmark that are all wrong in the same way. So no session is asked to confirm its own work, and every number rests on a command anybody with an L4 can run.
+The problem this workflow addresses: an agent can produce a kernel, its tests and a convincing benchmark that are all wrong in the same way. So the expected values come from the specification and from independent answer keys, never from a run of the code; planted bugs check that the tests can fail; a separate review session reruns everything; and every number rests on a command anybody with an L4 can run.
 
-**State on 2026-12-02: skeleton.** Only the specification and the scaffold exist. The sections below say what is planned; the reviewer replaces each "planned" with what happened.
+**State on 2026-12-02: built, measured and reviewed.** Run log: [LOG.md](../LOG.md).
 
 ## 1. Roles
 
-| Role | Reads | Writes | Must not read | What happened |
-|---|---|---|---|---|
-| Specification and scaffold | SPEC sources (CUDA, cuBLAS, PyTorch, ONNX Runtime documentation) | `docs/`, build files, stubs, `scripts/results.py` | | done on 2026-12-02 |
-| Kernel builder | SPEC, TESTING, `kernels/ck.h` | `kernels/`, `bench/`, `docs/log-kernels.md` | | planned |
-| Test writer | SPEC, TESTING, `kernels/ck.h`, `py/ckernels.py` | `tests/` | `kernels/*.cu`, `bench/` | planned |
-| Inference builder | SPEC 9, DATA | `inference/`, `docs/log-inference.md` | | planned |
-| Reviewer | everything | tests that fail first, then fixes; `LOG.md`; this file | | planned |
+| Role | Reads | Writes | What happened |
+|---|---|---|---|
+| Specification and scaffold | CUDA, cuBLAS, PyTorch and ONNX Runtime documentation | `docs/`, build files, stubs, `scripts/results.py`, CI | done before any kernel existed (commits d058afe to af25372) |
+| Kernel builder | SPEC, TESTING, `kernels/ck.h` | `kernels/`, `bench/`, `tests/cuda/`, `tests/py/` (kernel tests), `tests/planted/`, scripts | done (3ffc569 to 500133b). The plan had a separate test-writer session that could not read `kernels/*.cu`; that split did not happen: the kernel session wrote the kernel tests too. See section 2 for what stands in for it. |
+| Inference builder | SPEC 9, DATA | `inference/`, its tests | done (dec5c35 to 25d75b2), in parallel with the kernel session, without reading `kernels/` |
+| Reviewer | everything | review fixes, `LOG.md`, this file, README notes | one adversarial session after both builders; section 3 |
 
 ## 2. Rules that make a result mean something
 
 | Rule | How it works here | What happened |
 |---|---|---|
-| Specification first | [SPEC.md](SPEC.md) fixes definitions, shapes, answer keys and tolerances (with the reason for each) before any kernel exists | planned |
-| Tests by a different session than the code | expected values come from SPEC and TESTING, never from a run of the kernel | planned |
-| Exact checks where possible | integer-valued inputs make GEMM, reduction and LayerNorm checks exact, so an indexing error cannot hide inside a tolerance | planned |
-| Independent answer keys | fp64 host loops, PyTorch in fp64, cuBLAS (itself checked first) | planned |
-| Mutation checks | planted bugs of [TESTING 11](TESTING.md#11-planted-bugs-mutation-check), each must be caught | planned |
-| Sanitizers | memcheck, racecheck, synccheck, initcheck on small shapes | planned |
-| Inference output check | GPU audio must match CPU audio within thresholds fixed before any run | planned |
-| Numbers from commands | the README table is generated from `results/` and checked in CI; unmeasured is `[X]` | planned |
+| Specification first | [SPEC.md](SPEC.md) fixes definitions, shapes, answer keys and tolerances (with the reason for each) before any kernel exists | held. Four SPEC/TESTING changes during the build, each in the commit that needed it with the reason: T5.6 (the C API has no `D` argument), T5.7 (one head cannot show causal tile skipping), T7.2 (a read-only kernel is held to a read kernel, not to copy), T7.2 (outputs smaller than L2 are marked `output_fits_l2` and kept out of README) |
+| Tests independent of the code | expected values come from SPEC and TESTING, never from a run of the kernel | partly. The same session wrote kernels and tests, so the tests are not independent in authorship. Their expected values are: fp64 host loops, PyTorch in fp64, cuBLAS (checked first, T4.0), and exact integer-valued inputs |
+| Exact checks where possible | integer-valued inputs make GEMM, reduction and LayerNorm checks exact, so an indexing error cannot hide inside a tolerance | held |
+| Edge shapes | sizes that are not multiples of any tile (`17x33x65`, `127x129x255`, `S = 200, 1000`) | held |
+| Mutation checks | the 11 planted bugs of [TESTING 11](TESTING.md#11-planted-bugs-mutation-check), each must be caught | first run caught 9 of 11. The two GEMM edge-tile patches were too weak (they left only one operand unfilled, which no output can see); the patches were fixed, not the tests. Then 11 of 11 (`results/planted.txt`) |
+| Sanitizers | memcheck with leak check, racecheck, synccheck, initcheck | clean (`results/sanitizer.txt`), and clean again in the review run |
+| Inference output check | GPU audio must match CPU audio; threshold (SNR at least 30 dB) fixed before any run | both CUDA variants fail (10.7 to 23.0 dB); they are labelled NOT VALID and the threshold was not moved. A CPU-only yardstick shows that a different operator fusion alone lands at 25 to 26 dB. Nobody has listened to the audio |
+| No silent fallback | a provider that fails must be an error | a first TensorRT attempt produced CUDA numbers under the TensorRT label (ONNX Runtime's `run()` falls back silently). Found by an identical SNR, fixed with `disable_fallback()` and a provider check; TensorRT is recorded as not completed |
+| Numbers from commands | the README table is generated from `results/` by `scripts/results.py` and checked in CI; unmeasured is `[X]` | held. Each results file names its command and commit in `meta` |
+| Benchmarks check their own output | every benchmark checks one output against its key in the same process (`checked`); `results.py` hides an unchecked row | held |
 
-## 3. What was found and fixed
+## 3. Review: what was found and fixed
 
-To be filled by the reviewer from [LOG.md](../LOG.md).
+One review session after both builders, with access to everything. It rebuilt the tree on the L4 from the Mac repository, reran the CUDA tests, the Python tests and compute-sanitizer, reran the headline benchmarks under the timing lock and compared them with the committed files, and checked every number in README, docs and the proposed résumé lines against `results/`. Details and the rerun figures are in [LOG.md](../LOG.md), "Review".
+
+- The independence gap of section 1 (tests by the kernel session) is recorded here rather than hidden.
+- README did not say that the GPU inference rows fail the output check, that TensorRT never ran, or why the reduction row is above 100 % of copy; "What it does not claim" now says all three.
+- A proposed résumé line said "output checked against 30 dB SNR", which reads as a pass; it was rewritten to say the check failed.
+- The two build logs were merged into `LOG.md`.
 
 ## 4. How to reproduce any number
 
-Each results file names the command that wrote it (`meta.command`) and the commit; [SPEC 10](SPEC.md#10-results-files-and-the-commands-that-write-them) lists them all.
+Each results file names the command that wrote it (`meta.command`) and the commit; [SPEC 10](SPEC.md#10-results-files-and-the-commands-that-write-them) lists them all, README gives the build and test commands, and [INFERENCE.md](INFERENCE.md) the inference ones. Timed runs need `flock /tmp/gpu-timing.lock` on a shared host. CI has no GPU: it lints, runs the CPU-only tests, checks the README table against `results/` and compiles the CUDA targets.
