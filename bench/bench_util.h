@@ -90,6 +90,12 @@ inline std::string out_path(int argc, char** argv) {
   std::exit(2);
 }
 
+inline size_t l2_cache_bytes() {
+  int bytes = 0;
+  CK_CUDA_CHECK(cudaDeviceGetAttribute(&bytes, cudaDevAttrL2CacheSize, 0));
+  return static_cast<size_t>(bytes);
+}
+
 // GB/s (1 GB = 1e9 bytes) and TFLOP/s of one call that took `ms` milliseconds.
 inline double gbps_of(double bytes, double ms) { return bytes / (ms * 1e-3) / 1e9; }
 inline double tflops_of(double flops, double ms) { return flops / (ms * 1e-3) / 1e12; }
@@ -125,6 +131,7 @@ struct Row {
   TimingStats t;
   bool l2_flushed = false;
   bool checked = false;
+  bool output_fits_l2 = false;  // memory-bound rows: the output is smaller than the L2 cache
   double gbps = NAN, pct_copy = NAN, pct_read = NAN, tflops = NAN, pct_cublas = NAN;
 };
 
@@ -198,6 +205,7 @@ class ResultFile {
                   r.t.median_ms, r.t.p10_ms, r.t.p90_ms, r.t.iters, r.l2_flushed ? "true" : "false",
                   r.checked ? "true" : "false");
     s += buf;
+    if (r.output_fits_l2) s += ", \"output_fits_l2\": true";
     auto num = [&](const char* key, double v, const char* fmt) {
       if (std::isnan(v)) return;
       std::snprintf(buf, sizeof buf, fmt, key, v);

@@ -29,12 +29,24 @@ METRICS = {
     "registers_per_thread": ["launch__registers_per_thread"],
     "static_shared_bytes_per_block": ["launch__shared_mem_per_block_static"],
     "dynamic_shared_bytes_per_block": ["launch__shared_mem_per_block_dynamic"],
+    "dram_bytes_read": ["dram__bytes_read.sum"],
+    "dram_bytes_write": ["dram__bytes_write.sum"],
     "tensor_pipe_pct_of_peak": [
         "sm__pipe_tensor_op_hmma_cycles_active.avg.pct_of_peak_sustained_active"
     ],
 }
 DURATION = "gpu__time_duration.sum"
-TO_MS = {"nsecond": 1e-6, "usecond": 1e-3, "msecond": 1.0, "second": 1e3}
+TO_MS = {
+    "ns": 1e-6,
+    "us": 1e-3,
+    "ms": 1.0,
+    "s": 1e3,
+    "nsecond": 1e-6,
+    "usecond": 1e-3,
+    "msecond": 1.0,
+    "second": 1e3,
+}
+TO_BYTES = {"byte": 1.0, "Kbyte": 1e3, "Mbyte": 1e6, "Gbyte": 1e9}
 KERNEL_NAME = "Kernel Name"
 
 
@@ -65,7 +77,10 @@ def summarise(path: Path) -> dict:
     }
     for key, names in METRICS.items():
         name = next((n for n in names if n in col), None)
-        out[key] = number(launches[main][col[name]]) if name else None
+        value = number(launches[main][col[name]]) if name else None
+        if value is not None and units[col[name]] in TO_BYTES:  # ncu prints Kbyte, Mbyte, ...
+            value *= TO_BYTES[units[col[name]]]
+        out[key] = value
     return out
 
 

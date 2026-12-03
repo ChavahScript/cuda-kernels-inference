@@ -1,8 +1,9 @@
 // SPEC 8: runs one kernel version at its profiling shape, once for warm-up and once inside an
-// NVTX range named "ck_profile", so that Nsight Compute (--nvtx --nvtx-include ck_profile)
+// NVTX range named "ck_profile", so that Nsight Compute (--nvtx --nvtx-include "ck_profile/")
 // captures exactly the launches of one call. Used by scripts/profile.sh.
-//   build/bench/profile_kernel <name>
-// Names and shapes: reduce (2^26), softmax-f32, softmax-f16, layernorm-f32, layernorm-f16
+//   build/bench/profile_kernel <name> [rows cols]
+// rows and cols override the 8192x4096 of the softmax and LayerNorm names (used to check the DRAM
+// traffic of other benchmark shapes). Names and shapes: reduce (2^26), softmax-f32, softmax-f16, layernorm-f32, layernorm-f16
 // (8192x4096), gemm-v1 .. gemm-v4, gemm-cublas (4096^3), attention-naive, attention-fused
 // (B=4, H=16, S=2048, D=64, causal 0).
 #include <nvtx3/nvToolsExt.h>
@@ -18,12 +19,15 @@
 #include "ref.h"
 
 int main(int argc, char** argv) {
-  if (argc != 2) {
+  if (argc != 2 && argc != 4) {
     std::fprintf(stderr, "usage: %s <reduce|softmax-f32|softmax-f16|layernorm-f32|layernorm-f16|"
-                         "gemm-v1..v4|gemm-cublas|attention-naive|attention-fused>\n", argv[0]);
+                         "gemm-v1..v4|gemm-cublas|attention-naive|attention-fused> [rows cols]\n",
+                 argv[0]);
     return 2;
   }
   const std::string name = argv[1];
+  const int rows = argc == 4 ? std::atoi(argv[2]) : 8192;
+  const int cols = argc == 4 ? std::atoi(argv[3]) : 4096;
   cublasHandle_t handle;
   CK_CUBLAS_CHECK(cublasCreate(&handle));
 
@@ -47,14 +51,14 @@ int main(int argc, char** argv) {
     call = [=] { return ck_reduce_sum_f32(static_cast<float*>(a), n, static_cast<float*>(c), ws,
                                           ck_reduce_sum_f32_workspace_bytes(n), nullptr); };
   } else if (name == "softmax-f32") {
-    call = [=] { return ck_softmax_rows_f32(static_cast<float*>(a), static_cast<float*>(c), 8192, 4096, nullptr); };
+    call = [=] { return ck_softmax_rows_f32(static_cast<float*>(a), static_cast<float*>(c), rows, cols, nullptr); };
   } else if (name == "softmax-f16") {
-    call = [=] { return ck_softmax_rows_f16(a, c, 8192, 4096, nullptr); };
+    call = [=] { return ck_softmax_rows_f16(a, c, rows, cols, nullptr); };
   } else if (name == "layernorm-f32") {
     call = [=] { return ck_layernorm_f32(static_cast<float*>(a), static_cast<float*>(b), static_cast<float*>(d),
-                                         static_cast<float*>(c), 8192, 4096, 1e-5f, nullptr); };
+                                         static_cast<float*>(c), rows, cols, 1e-5f, nullptr); };
   } else if (name == "layernorm-f16") {
-    call = [=] { return ck_layernorm_f16(a, b, d, c, 8192, 4096, 1e-5f, nullptr); };
+    call = [=] { return ck_layernorm_f16(a, b, d, c, rows, cols, 1e-5f, nullptr); };
   } else if (name.rfind("gemm-v", 0) == 0 && name.size() == 7) {
     const int version = name[6] - '0';
     call = [=] { return ck_gemm_f16f32(version, a, b, static_cast<float*>(c), 4096, 4096, 4096, nullptr); };

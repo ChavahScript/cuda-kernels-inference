@@ -5,13 +5,14 @@
 
 Same shapes, FLOP convention, warm-up (10) and iterations (50) as bench/bench_attention.cu.
 PyTorch picks the backend; it is read from the names of the CUDA kernels that one call launches
-and written into every row. Needs the `gpu` dependency group (torch with CUDA).
+and written into every row (`backend`: a short label, `backend_kernel`: the kernel name). Needs the `gpu` dependency group (torch with CUDA).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import warnings
 import os
 import statistics
 import subprocess
@@ -50,8 +51,8 @@ def time_call(fn, torch) -> list[float]:
     return sorted(a.elapsed_time(b) for a, b in zip(starts, stops, strict=True))
 
 
-def backend_of(fn, torch) -> str:
-    """The attention kernel(s) PyTorch launched for one call, from the profiler."""
+def backend_of(fn, torch) -> tuple[str, str]:
+    """(label, kernel name) of the attention kernel PyTorch launched for one call (profiler)."""
     from torch.profiler import ProfilerActivity, profile
 
     fn()
@@ -60,7 +61,17 @@ def backend_of(fn, torch) -> str:
         fn()
         torch.cuda.synchronize()
     names = sorted({e.name for e in prof.events() if e.device_type.name == "CUDA"})
-    return "; ".join(names)
+    joined = "; ".join(names)
+    lowered = joined.lower()
+    if "flash_fwd" in lowered:
+        label = "flash_attention"
+    elif "cudnn" in lowered:
+        label = "cudnn"
+    elif "fmha" in lowered or "efficient" in lowered:
+        label = "mem_efficient"
+    else:
+        label = "other"
+    return label, joined[:160]
 
 
 def checked(q, k, v, causal: bool, torch, F) -> bool:
@@ -80,6 +91,7 @@ def main() -> int:
     import torch
     import torch.nn.functional as F
 
+    warnings.filterwarnings("ignore", message="Warning: Profiler clears events")
     clocks_before = shell(CLOCK_QUERY)
     rows = []
     gen = torch.Generator(device="cuda").manual_seed(1600)
@@ -94,7 +106,7 @@ def main() -> int:
                 return F.scaled_dot_product_attention(q, k, v, is_causal=bool(causal))
 
             ok = checked(q, k, v, bool(causal), torch, F)
-            backend = backend_of(call, torch)
+            backend, backend_kernel = backend_of(call, torch)
             ms = time_call(call, torch)
             flops = (2.0 if causal else 4.0) * BATCH * HEADS * seq * seq * DIM
             median = statistics.median(ms)
@@ -112,6 +124,7 @@ def main() -> int:
                 "checked": ok,
                 "tflops": round(flops / (median * 1e-3) / 1e12, 4),
                 "backend": backend,
+                "backend_kernel": backend_kernel,
             }
             print(f"torch sdpa S={seq} causal {causal}: {row['tflops']:.3f} TFLOP/s ({backend})")
             rows.append(row)

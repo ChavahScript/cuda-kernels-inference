@@ -75,9 +75,16 @@ void bench_shape(const Shape& sh, ResultFile& results, double copy_gbps, L2Flush
   row.pct_copy = 100.0 * row.gbps / copy_gbps;
   std::printf("layernorm %s %-11s %7.1f GB/s = %5.1f %% of copy (median %.3f ms, checked %d)\n",
               row.dtype.c_str(), row.shape.c_str(), row.gbps, row.pct_copy, row.t.median_ms, ok);
-  if (row.pct_copy > 105.0) {  // T7.2
-    std::fprintf(stderr, "T7.2 FAILED: %.1f %% of copy\n", row.pct_copy);
-    *exit_code = 4;
+  // T7.2: above 105 % of copy is an error, unless the output fits in the L2 cache: then its
+  // writes can stay in L2 (write-back) and DRAM sees fewer bytes than counted (SPEC 7).
+  row.output_fits_l2 = n * sizeof(T) < l2_cache_bytes();
+  if (row.pct_copy > 105.0) {
+    if (row.output_fits_l2) {
+      std::printf("  note: above 105 %% of copy, output fits in L2 (SPEC 7, row marked output_fits_l2)\n");
+    } else {
+      std::fprintf(stderr, "T7.2 FAILED: %.1f %% of copy\n", row.pct_copy);
+      *exit_code = 4;
+    }
   }
   results.add(row);
 }
