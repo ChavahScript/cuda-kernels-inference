@@ -171,7 +171,12 @@ LINES: list[Line] = [
 ]
 
 # Inference: one line per provider, `long` text (SPEC 9).
-PROVIDERS = [("cpu", "CPU, 4 vCPUs"), ("cuda", "GPU, CUDA provider"), ("trt", "GPU, TensorRT")]
+PROVIDERS = [
+    ("cpu", "CPU, 4 vCPUs"),
+    ("cuda", "GPU, CUDA provider"),
+    ("cuda-fp32", "GPU, CUDA provider, TF32 off"),
+    ("trt", "GPU, TensorRT"),
+]
 INFERENCE_FIELDS = [
     ("ttfa_ms", "Time to first audio (ms)", ".1f"),
     ("rtf", "Real-time factor", ".3f"),

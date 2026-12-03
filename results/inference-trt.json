@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "command": "python -m inference.run --provider trt --out results/inference-trt.json",
+    "git": "931a1cd",
+    "date": "2026-12-03T00:20:11Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "Build cuda_13.5.r13.5/compiler.39125733_0",
+    "clocks_before": "2040 MHz, 6251 MHz, 53.72, 30.64 W",
+    "clocks_after": "2040 MHz, 6251 MHz, 52.81, 31.78 W"
+  },
+  "provider": "trt",
+  "ort_version": "1.32.0",
+  "status": "not completed",
+  "reason": "EPFail: [ONNXRuntimeError] : 11 : EP_FAIL : Non-zero status code returned while running TRTKernel_graph_main_graph_14560012923083150089_0 node. Name:'TensorrtExecutionProvider_TRTKernel_graph_main_graph_14560012923083150089_0_0' Status Message: TensorRT EP failed to create engine from network.",
+  "native_errors": [
+    "[2026-12-03 00:20:22   ERROR] [buildSingleLayer.cpp::buildSingleLayer::627] Error Code 2: Internal Error (Assertion rb->initializeTactic(tactic, context) failed.  In buildSingleLayer at /_src/optimizer/builder/buildSingleLayer.cpp:627)"
+  ],
+  "rows": []
+}

@@ -1,8 +1,8 @@
 {
   "meta": {
     "command": "python -m inference.check --out results/inference-check.json",
-    "git": "76befe4",
-    "date": "2026-12-03T00:00:24Z",
+    "git": "931a1cd",
+    "date": "2026-12-03T00:20:23Z",
     "thresholds": {
       "snr_min_db": 30.0,
       "rule_b": "logmel <= 1.5 x cpu-vs-cpu + 0.1 dB"
@@ -50,8 +50,8 @@
           "samples_cpu": 88200,
           "samples_gpu": 88200,
           "samples_equal": true,
-          "snr_db": 12.262683495618525,
-          "logmel_distance_db": 0.41626989381259594,
+          "snr_db": 12.262683495497125,
+          "logmel_distance_db": 0.4162698926337812,
           "pass": false
         },
         {
@@ -60,8 +60,8 @@
           "samples_cpu": 297000,
           "samples_gpu": 297000,
           "samples_equal": true,
-          "snr_db": 12.851323925161902,
-          "logmel_distance_db": 0.3956622101276259,
+          "snr_db": 12.851323924155643,
+          "logmel_distance_db": 0.39566220207021024,
           "pass": false
         },
         {
@@ -70,8 +70,8 @@
           "samples_cpu": 839400,
           "samples_gpu": 839400,
           "samples_equal": true,
-          "snr_db": 10.659344726265235,
-          "logmel_distance_db": 0.4099073332255542,
+          "snr_db": 10.691652513080662,
+          "logmel_distance_db": 0.40947197360550086,
           "pass": false
         }
       ]
@@ -89,8 +89,8 @@
           "samples_cpu": 88200,
           "samples_gpu": 88200,
           "samples_equal": true,
-          "snr_db": 22.60268702784537,
-          "logmel_distance_db": 0.28891451624082726,
+          "snr_db": 22.60268702812152,
+          "logmel_distance_db": 0.2889145155006215,
           "pass": false
         },
         {
@@ -99,8 +99,8 @@
           "samples_cpu": 297000,
           "samples_gpu": 297000,
           "samples_equal": true,
-          "snr_db": 22.916123394229217,
-          "logmel_distance_db": 0.2658058558272782,
+          "snr_db": 22.91612339619206,
+          "logmel_distance_db": 0.26580585597915496,
           "pass": false
         },
         {
@@ -109,8 +109,8 @@
           "samples_cpu": 839400,
           "samples_gpu": 839400,
           "samples_equal": true,
-          "snr_db": 23.06511240785497,
-          "logmel_distance_db": 0.253597214963122,
+          "snr_db": 23.006358811904022,
+          "logmel_distance_db": 0.25327495242370335,
           "pass": false
         }
       ]
