@@ -4,32 +4,40 @@ Order of work. A box is ticked only when its checks in [TESTING.md](TESTING.md) 
 
 ## M1. Kernels and tests (SPEC 0–3, 7)
 
-- [ ] `kernels/ck.h` C API as in SPEC 0; library `ck` and `libck.so` build with warnings as errors
-- [ ] reduction (SPEC 1) — T1.1–T1.7
-- [ ] row softmax fp32 and fp16 (SPEC 2) — T2.1–T2.6
-- [ ] LayerNorm fp32 and fp16 (SPEC 3) — T3.1–T3.6
-- [ ] copy bandwidth benchmark (SPEC 7) — T7.1, `results/bandwidth.json`
-- [ ] benchmarks for reduction, softmax, LayerNorm — `results/{reduction,softmax,layernorm}.json`
-- [ ] `py/ckernels.py` binding and the Python tests of these three families
+Closed by commit a54f827 (results and logs); code and tests in 3ffc569 to 74198f4. Run log: [log-kernels.md](log-kernels.md).
+
+- [x] `kernels/ck.h` C API as in SPEC 0; library `ck` and `libck.so` build with warnings as errors
+- [x] reduction (SPEC 1) — T1.1–T1.7
+- [x] row softmax fp32 and fp16 (SPEC 2) — T2.1–T2.6
+- [x] LayerNorm fp32 and fp16 (SPEC 3) — T3.1–T3.6
+- [x] copy bandwidth benchmark (SPEC 7) — T7.1, `results/bandwidth.json`
+- [x] benchmarks for reduction, softmax, LayerNorm — `results/{reduction,softmax,layernorm}.json`
+- [x] `py/ckernels.py` binding and the Python tests of these three families
 
 ## M2. GEMM ladder with tensor cores (SPEC 4)
 
-- [ ] cuBLAS key checked (T4.0)
-- [ ] v1 naive, v2 shared-memory tiling, v3 register blocking — T4.1–T4.4, T4.6, T4.7
-- [ ] v4 tensor cores (WMMA or `mma.sync`) — same tests
-- [ ] `results/gemm.json` with % of cuBLAS
+Closed by commit a54f827 (results and logs); code and tests in 3ffc569 to 74198f4. Run log: [log-kernels.md](log-kernels.md).
+
+- [x] cuBLAS key checked (T4.0)
+- [x] v1 naive, v2 shared-memory tiling, v3 register blocking — T4.1–T4.4, T4.6, T4.7
+- [x] v4 tensor cores (WMMA or `mma.sync`) — same tests
+- [x] `results/gemm.json` with % of cuBLAS
 
 ## M3. Attention (SPEC 5)
 
-- [ ] naive (three steps, fp32 workspace) — T5.1–T5.6
-- [ ] fused online-softmax kernel, causal tile skipping — T5.1–T5.7
-- [ ] `results/attention.json`, `results/attention-torch.json`
+Closed by commit a54f827 (results and logs); code and tests in 3ffc569 to 74198f4. Run log: [log-kernels.md](log-kernels.md).
+
+- [x] naive (three steps, fp32 workspace) — T5.1–T5.6
+- [x] fused online-softmax kernel, causal tile skipping — T5.1–T5.7
+- [x] `results/attention.json`, `results/attention-torch.json`
 
 ## M4. Profiling and sanitizers (SPEC 8, TESTING 6, 11)
 
-- [ ] `scripts/sanitize.sh` clean — `results/sanitizer.txt`
-- [ ] `scripts/profile.sh` — `results/ncu/*.csv`, `results/ncu/summary.json`, T4.5
-- [ ] planted bugs of TESTING 11 each caught
+Closed by commit a54f827 (results and logs); code and tests in 3ffc569 to 74198f4. Run log: [log-kernels.md](log-kernels.md).
+
+- [x] `scripts/sanitize.sh` clean — `results/sanitizer.txt`
+- [x] `scripts/profile.sh` — `results/ncu/*.csv`, `results/ncu/summary.json`, T4.5
+- [x] planted bugs of TESTING 11 each caught
 
 ## M5. Inference (SPEC 9)
 
@@ -60,3 +68,4 @@ Out of scope from the start, so that what is built is right:
 - Kokoro: fp16 or int8 model variants, batching, concurrent streams, a server, streaming inside one sentence, voices other than `af_heart`, G2P speed.
 - TensorRT beyond its 60-minute time box.
 - Any comparison with other GPUs; all numbers are from one L4.
+- A faster softmax for very long rows (cache the row in shared memory, or split a row over several blocks): the one-block-per-row kernel reads a long row three times and is slow at 2048x32768 fp32 (`results/softmax.json`). No README row uses that shape.
