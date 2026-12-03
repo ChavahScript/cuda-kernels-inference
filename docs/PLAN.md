@@ -33,11 +33,11 @@ Order of work. A box is ticked only when its checks in [TESTING.md](TESTING.md) 
 
 ## M5. Inference (SPEC 9)
 
-- [ ] model files fetched, SHA-256 and graph input names written into DATA.md
-- [ ] `inference/texts.json` phonemes generated once by `inference/g2p.py`
-- [ ] `cpu` and `cuda` runs — `results/inference-{cpu,cuda}.json`
-- [ ] output check — `results/inference-check.json` (T8.1–T8.6)
-- [ ] `trt` inside its 60-minute box, or recorded as not completed
+- [x] model files fetched, SHA-256 and graph input names written into DATA.md
+- [x] `inference/texts.json` phonemes generated once by `inference/g2p.py`
+- [x] `cpu` and `cuda` runs — `results/inference-{cpu,cuda}.json` (plus `cuda-fp32`, TF32 off)
+- [x] output check — `results/inference-check.json` (T8.1–T8.6) written; T8.2 fails for both CUDA variants (SNR 10.7 to 12.9 dB and 22.6 to 23.0 dB against 30 dB), so both are marked not valid; see `docs/INFERENCE.md`
+- [x] `trt` inside its time box, recorded as not completed (TensorRT engine build fails; `docs/INFERENCE.md`)
 
 ## M6. Documents
 
