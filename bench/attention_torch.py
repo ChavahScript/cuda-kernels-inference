@@ -5,19 +5,20 @@
 
 Same shapes, FLOP convention, warm-up (10) and iterations (50) as bench/bench_attention.cu.
 PyTorch picks the backend; it is read from the names of the CUDA kernels that one call launches
-and written into every row (`backend`: a short label, `backend_kernel`: the kernel name). Needs the `gpu` dependency group (torch with CUDA).
+and written into every row (`backend`: a short label, `backend_kernel`: the kernel name).
+Needs the `gpu` dependency group (torch with CUDA).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import warnings
 import os
 import statistics
 import subprocess
 import sys
 import time
+import warnings
 
 BATCH, HEADS, DIM = 4, 16, 64
 SEQ_LENGTHS = (512, 1024, 2048, 4096)
