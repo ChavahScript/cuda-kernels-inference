@@ -211,7 +211,7 @@ def lookup(results: Path, cell: Cell, cache: dict[str, dict | None]) -> str:
 
 
 def _validity(results: Path, provider: str, cache: dict[str, dict | None]) -> str:
-    """Rule C (SPEC 9 amendment of 2026-12-02) decides when its file exists; rule A failure is said."""
+    """Rule C (SPEC 9 amendment) decides when its file exists."""
     if provider == "cpu":
         return "reference"
     for key in ("inference-check.json", "inference-check-c.json"):
