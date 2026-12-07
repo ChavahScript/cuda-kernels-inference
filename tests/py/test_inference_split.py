@@ -147,3 +147,13 @@ def test_trt_split_fp32_settings():
     assert split.cache_dir(root, "trt-split-fp32") == root / "models" / "trt-cache-split-fp32"
     model = pytest.importorskip("inference.model")
     assert model.FIRST_PROVIDER["trt-split-fp32"] == "TensorrtExecutionProvider"
+
+
+def test_mixes_of_the_diagnosis():
+    """T8.9: the mixes of inference/split_mix.py, one provider per piece, control first."""
+    split_mix = pytest.importorskip("inference.split_mix")
+    assert split_mix.MIXES[0] == ("cpu", "cpu", "cpu")
+    assert split_mix.MIXES[-1] == ("trt", "trt", "trt")
+    assert ("trt", "trt", "cpu") in split_mix.MIXES and ("cpu", "cpu", "trt") in split_mix.MIXES
+    assert all(len(m) == 3 and set(m) <= {"cpu", "trt"} for m in split_mix.MIXES)
+    assert split_mix.mix_name(("trt", "cpu", "cpu")) == "encoder=trt,align=cpu,decoder=cpu"
