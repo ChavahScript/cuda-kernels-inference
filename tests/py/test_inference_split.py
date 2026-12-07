@@ -137,3 +137,13 @@ def test_pieces_equal_the_whole_graph_on_cpu(tmp_path):
         got = pieces.run(None, feed)[0]
         assert got.shape == expected.shape, item["id"]
         assert np.array_equal(got, expected), item["id"]
+
+
+def test_trt_split_fp32_settings():
+    """T8.7, addendum of 2026-12-07: TF32 off through the environment, its own engine cache."""
+    assert split.ENVIRONMENT == {"trt-split": {}, "trt-split-fp32": {"NVIDIA_TF32_OVERRIDE": "0"}}
+    root = Path("/repo")
+    assert split.cache_dir(root, "trt-split") == root / "models" / "trt-cache-split"
+    assert split.cache_dir(root, "trt-split-fp32") == root / "models" / "trt-cache-split-fp32"
+    model = pytest.importorskip("inference.model")
+    assert model.FIRST_PROVIDER["trt-split-fp32"] == "TensorrtExecutionProvider"

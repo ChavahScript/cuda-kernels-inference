@@ -252,6 +252,11 @@ def test_locked_inference_table(tmp_path):
         "| GPU, TensorRT, three engines | 90.0 | 0.040 | 25.00 | 0.0322 | VALID (rule C) "
         "| `results/locked/inference-trt-split.json` |" in results.build_table(tmp_path)
     )
+    # A provider without a run file: [X] everywhere, check included.
+    assert (
+        "| GPU, TensorRT, three engines, TF32 off | [X] | [X] | [X] | [X] | [X] "
+        "| `results/locked/inference-trt-split-fp32.json` |" in results.build_table(tmp_path)
+    )
     # Without a rule C file the GPU rows show no number.
     (locked / "inference-check-c.json").unlink()
     assert (
