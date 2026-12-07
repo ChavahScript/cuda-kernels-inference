@@ -115,7 +115,7 @@ The summary lines go to `results/sanitizer.txt`.
 | T8.8 (py, GPU host: model, `onnx`, `onnxruntime`) | the three pieces written by `inference/split.py`, run in sequence on the CPU provider with graph optimisation off, against the whole graph with graph optimisation off, on the first sentence of each text | bitwise equal waveforms |
 | T8.9 (py, CPU, CI) | the piece-by-piece diagnosis of `trt-split` (`inference/split_mix.py`): one provider (`cpu` or `trt`) per piece, the all-CPU control first, `trt-split` itself last | values worked out in the test |
 | T8.10 (py, GPU host: `onnx`, `onnxruntime`) | the rewrite of `trt-split-sin` (`split.reduce_sine_argument`) on a one-node graph `Sin(x)`, CPU provider, 100 000 fp32 x of seed 13010 with |x| < 2^17 | within 1e-5 of sin in fp64 of the same x (bound derived in the test) |
-| T8.11 (py, CPU) | the decoder value comparison of `inference/split_values.py`: its relative RMS difference on hand-made arrays (0 for equal, 0.2 for an offset of a fifth of the RMS, infinite for a non-zero difference from zeros) and its tensor list (no repeats, the waveform last) | values worked out in the test |
+| T8.11 (py, CPU) | the decoder value comparison of `inference/split_values.py`: its relative RMS difference on hand-made arrays (0 for equal, 0.2 for an offset of a fifth of the RMS, infinite for a non-zero difference from zeros) and its tensor list (no repeats, the waveform last); the phase difference split between STFT bins that are exactly 0 + 0i on the CPU and the others, on a hand-made 2 x 2 spectrum | values worked out in the test |
 
 A provider whose T8.2/T8.3 fails is marked **not valid** in README, with its numbers kept in the results file.
 

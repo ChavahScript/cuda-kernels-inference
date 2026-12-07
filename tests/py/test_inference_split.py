@@ -217,3 +217,21 @@ def test_decoder_value_comparison():
     assert split_values.relative_rms(np.zeros(3), np.ones(3)) == float("inf")
     names = split_values.TENSORS
     assert names[-1] == "waveform" and len(set(names)) == len(names)
+
+
+def test_phase_split_at_zero_bins():
+    """T8.11: the phase difference split between STFT bins that are exactly 0 + 0i on the CPU
+    and the others. STFT output [1, frames, bins, 2]; phase [1, bins, frames]."""
+    np = pytest.importorskip("numpy")
+    split_values = pytest.importorskip("inference.split_values")
+    stft = np.zeros((1, 2, 2, 2))  # frames 2, bins 2
+    stft[0, 0, 0] = [1.0, 0.0]  # frame 0, bin 0: non-zero
+    stft[0, 1, 1] = [0.0, 2.0]  # frame 1, bin 1: non-zero; the other two bins are exactly zero
+    ref = np.array([[[0.0, 1.0], [2.0, 1.5]]])  # [1, bins, frames]
+    test = ref.copy()
+    test[0, 0, 0] += 0.3  # non-zero bin (bin 0, frame 0)
+    test[0, 0, 1] += 3.0  # zero bin (bin 0, frame 1)
+    got = split_values.phase_split(stft, ref, test)
+    assert got["zero_bins"] == 2 and got["bins"] == 4
+    assert got["max_abs_nonzero"] == pytest.approx(0.3)
+    assert got["max_abs_zero"] == pytest.approx(3.0)
