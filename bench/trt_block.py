@@ -706,6 +706,9 @@ def run(out: Path, command: list[str]) -> int:
     stream.synchronize()
 
     q, k, v = (parts[n].contiguous() for n in ("q", "k", "v"))
+    # PyTorch's streams do not wait for the default stream: finish its copies before `stream`
+    # reads them (here and below).
+    torch.cuda.synchronize()
     attn = AttentionCalls(directory / "attention.engine", q, k, v, stream, trt_log)
     ref = reference_attention(q, k, v)
     for version, fn in (
@@ -732,6 +735,7 @@ def run(out: Path, command: list[str]) -> int:
         w = p[weights[gname]]  # [N, K]
         b = w.t().contiguous()  # [K, N]
         c32 = torch.empty((m, n), dtype=torch.float32, device="cuda")
+        torch.cuda.synchronize()
 
         def ck_v4(a=a, b=b, c32=c32, m=m, n=n, kk=kk):
             st = lib.ck_gemm_f16f32(
@@ -764,6 +768,7 @@ def run(out: Path, command: list[str]) -> int:
 
     xl = x.reshape(TOKENS, MODEL_DIM)
     y_ln = torch.empty_like(xl)
+    torch.cuda.synchronize()
 
     def ck_layernorm():
         st = lib.ck_layernorm_f16(
