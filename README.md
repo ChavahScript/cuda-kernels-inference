@@ -58,6 +58,20 @@ One NVIDIA L4 (24 GB), CUDA 13. Kernel rows: graphics clock locked at 810 MHz an
 | Attention fused, B 4, H 16, S 2048, D 64, causal 1 | 2.86 TFLOP/s |  | 0.73 % | 5.39 TFLOP/s |  | 1.00 % | `attention.json` |
 | Attention PyTorch SDPA, B 4, H 16, S 2048, D 64, causal 1 | 32.11 TFLOP/s |  | 1.84 % | 48.52 TFLOP/s |  | 6.32 % | `attention-torch.json` |
 
+| Transformer block, fp16, clocks locked | Median (ms) | TFLOP/s | Relative | IQR | Output check | File |
+|---|---|---|---|---|---|---|
+| Block, TensorRT 10.16 engine | [X] | [X] | [X] % of PyTorch eager | [X] % | fails: not shown | `trt-block.json` |
+| Block, PyTorch eager | 11.481 | 35.91 | 100.0 % of PyTorch eager | 0.08 % | passes | `trt-block.json` |
+| Attention 4 x 16 x 2048 x 64, TensorRT engine | [X] | [X] | [X] % of PyTorch SDPA | [X] % | fails: not shown | `trt-block.json` |
+| Attention 4 x 16 x 2048 x 64, PyTorch SDPA | 1.871 | 36.73 | 100.0 % of PyTorch SDPA | 0.13 % | passes | `trt-block.json` |
+| Attention 4 x 16 x 2048 x 64, fused kernel of this repository | 22.482 | 3.06 | 8.3 % of PyTorch SDPA | 0.03 % | passes | `trt-block.json` |
+| MLP GEMM 1, 8192 x 8192 x 1024, fp32 out, cuBLAS | 3.285 | 41.83 | 100.0 % of cuBLAS | 0.13 % | passes | `trt-block.json` |
+| MLP GEMM 1, 8192 x 8192 x 1024, fp32 out, GEMM v4 of this repository | 4.871 | 28.22 | 67.5 % of cuBLAS | 0.17 % | passes | `trt-block.json` |
+| MLP GEMM 2, 8192 x 1024 x 8192, fp32 out, cuBLAS | 2.998 | 45.84 | 100.0 % of cuBLAS | 0.03 % | passes | `trt-block.json` |
+| MLP GEMM 2, 8192 x 1024 x 8192, fp32 out, GEMM v4 of this repository | 5.836 | 23.55 | 51.4 % of cuBLAS | 0.12 % | passes | `trt-block.json` |
+| LayerNorm 8192 x 1024, PyTorch | 0.107 |  | 100.0 % of PyTorch | 0.18 % | passes | `trt-block.json` |
+| LayerNorm 8192 x 1024, this repository | 0.157 |  | 68.2 % of PyTorch | 0.12 % | passes | `trt-block.json` |
+
 | Kokoro-82M, `long` text | Time to first audio (ms) | Real-time factor | Audio s per wall s | $ per audio hour | Output check | Results file |
 |---|---|---|---|---|---|---|
 | CPU, 4 vCPUs | 1408.5 | 0.377 | 2.65 | 0.3033 | reference | `results/inference-cpu.json` |

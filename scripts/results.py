@@ -5,8 +5,9 @@
 
 The table sits between BEGIN and END below. A value whose file or row is missing is [X].
 Kernel rows: clocks locked (results/locked/) and unlocked (results/unlocked/), each with its
-spread, the interquartile range of the timed calls as % of their median (SPEC 6, 11). Inference
-rows: results/. Standard library only, so it runs anywhere without the GPU packages.
+spread, the interquartile range of the timed calls as % of their median (SPEC 6, 11). Transformer
+block rows (SPEC 15): results/locked/trt-block.json. Inference rows: results/. Standard library
+only, so it runs anywhere without the GPU packages.
 """
 
 from __future__ import annotations
@@ -194,6 +195,46 @@ LINES: list[Line] = [
     ],
 ]
 
+# SPEC 15: the transformer block and its parts, clocks locked only (results/locked/trt-block.json).
+BLOCK_FILE = "trt-block.json"
+
+
+@dataclass(frozen=True)
+class BlockLine:
+    label: str
+    part: str
+    version: str
+    relative_name: str  # the part's PyTorch reference, as `pct_torch` in the file
+    tflops: bool = True  # LayerNorm has no FLOP count (SPEC 15)
+
+
+BLOCK_LINES: list[BlockLine] = [
+    BlockLine("Block, TensorRT 10.16 engine", "block", "trt", "% of PyTorch eager"),
+    BlockLine("Block, PyTorch eager", "block", "torch_eager", "% of PyTorch eager"),
+    *[
+        BlockLine(
+            f"Attention 4 x 16 x 2048 x 64, {name}", "attention", version, "% of PyTorch SDPA"
+        )
+        for name, version in [
+            ("TensorRT engine", "trt"),
+            ("PyTorch SDPA", "torch_sdpa"),
+            ("fused kernel of this repository", "ck_fused"),
+        ]
+    ],
+    *[
+        BlockLine(f"{gemm}, fp32 out, {name}", part, version, "% of cuBLAS")
+        for gemm, part in [
+            ("MLP GEMM 1, 8192 x 8192 x 1024", "fc1"),
+            ("MLP GEMM 2, 8192 x 1024 x 8192", "fc2"),
+        ]
+        for name, version in [("cuBLAS", "torch_mm_f32"), ("GEMM v4 of this repository", "ck_v4")]
+    ],
+    BlockLine("LayerNorm 8192 x 1024, PyTorch", "ln1", "torch_layer_norm", "% of PyTorch", False),
+    BlockLine(
+        "LayerNorm 8192 x 1024, this repository", "ln1", "ck_layernorm", "% of PyTorch", False
+    ),
+]
+
 # Inference: one line per provider, `long` text (SPEC 9).
 PROVIDERS = [
     ("cpu", "CPU, 4 vCPUs"),
@@ -286,6 +327,27 @@ def _kernel_cells(results: Path, line: Line, cache: dict[str, dict | None]) -> l
     return [value, rel, f"{spread(results, line.value, cache)} %"]
 
 
+def _block_cells(results: Path, line: BlockLine, cache: dict[str, dict | None]) -> list[str]:
+    """Median, TFLOP/s, relative figure, spread and output check of one transformer-block line.
+    A row whose check failed shows no number (TESTING T7.3) and says so."""
+    match = _m(part=line.part, version=line.version)
+    cell = Cell(BLOCK_FILE, match, "median_ms", ".3f")
+    median = lookup(results, cell, cache)
+    tflops = lookup(results, Cell(BLOCK_FILE, match, "tflops", ".2f"), cache) if line.tflops else ""
+    pct = lookup(results, Cell(BLOCK_FILE, match, "pct_torch", ".1f"), cache)
+    rel = f"{pct} {line.relative_name}"
+    data = cache.get(BLOCK_FILE) or {}
+    raw = next(
+        (r for r in data.get("rows", []) if all(r.get(k) == v for k, v in match)),
+        None,
+    )
+    if raw is None or not isinstance(raw.get("checked"), bool):
+        check = MISSING
+    else:
+        check = "passes" if raw["checked"] else "fails: not shown"
+    return [median, tflops, rel, f"{spread(results, cell, cache)} %", check]
+
+
 def build_table(results: Path) -> str:
     caches: dict[str, dict[str, dict | None]] = {run: {} for run in KERNEL_RUNS}
     out = [
@@ -297,6 +359,16 @@ def build_table(results: Path) -> str:
             cell for run in KERNEL_RUNS for cell in _kernel_cells(results / run, line, caches[run])
         ]
         out.append(f"| {line.label} | {' | '.join(cells)} | `{line.value.file}` |")
+    out.append("")
+    out.append(
+        "| Transformer block, fp16, clocks locked | Median (ms) | TFLOP/s | Relative | IQR "
+        "| Output check | File |"
+    )
+    out.append("|---|---|---|---|---|---|---|")
+    block_cache: dict[str, dict | None] = {}
+    for line in BLOCK_LINES:
+        cells = _block_cells(results / "locked", line, block_cache)
+        out.append(f"| {line.label} | {' | '.join(cells)} | `{BLOCK_FILE}` |")
     out.append("")
     cache: dict[str, dict | None] = {}
     header = " | ".join(name for _, name, _ in INFERENCE_FIELDS)
