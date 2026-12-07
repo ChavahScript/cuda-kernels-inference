@@ -17,7 +17,7 @@ cmake --build build -j4
 ctest --test-dir build --output-on-failure          # CUDA tests
 uv sync --group dev --group gpu
 uv run pytest -q                                    # Python tests (kernels against PyTorch)
-scripts/bench_all.sh                                # benchmarks -> results/*.json
+CK_GIT=$(git rev-parse --short HEAD) scripts/bench_all.sh results/unlocked   # benchmarks -> results/unlocked/*.json
 uv run --no-project --python 3.13 scripts/results.py --write README.md
 ```
 

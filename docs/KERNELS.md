@@ -39,7 +39,7 @@ All versions: `C[M][N] = A[M][K] * B[K][N]`, fp16 in, fp32 accumulate and output
 
 ## Benchmarks and profiling
 
-`bench/bench_util.h` has the timer (CUDA events, 10 warm-up calls, 50 timed calls, median/p10/p90, optional 128 MiB L2 flush outside the event pair) and the writer of the JSON result files of SPEC 10. Every benchmark checks one output against its key in the same process and writes `"checked"`; `scripts/results.py` hides a row whose check failed. `bench/profile_kernel.cu` runs one kernel version at its SPEC 8 shape inside an NVTX range, which `scripts/profile.sh` hands to Nsight Compute.
+`bench/bench_util.h` has the timer (CUDA events, 10 warm-up calls, 50 timed calls, median, p10, p25, p75 and p90, optional 128 MiB L2 flush outside the event pair) and the writer of the JSON result files of SPEC 10, which also records the clocks and the clock-event counters before and after each run. `scripts/gpu_trace.sh` samples clocks, power, temperature and throttle reasons every 500 ms around a whole run, and `scripts/gpu_trace.py` summarises the trace and picks the locked clock (SPEC 6, amendment of 2026-12-06). Every benchmark checks one output against its key in the same process and writes `"checked"`; `scripts/results.py` hides a row whose check failed. `bench/profile_kernel.cu` runs one kernel version at its SPEC 8 shape inside an NVTX range, which `scripts/profile.sh` hands to Nsight Compute.
 
 ## What the measurements say
 

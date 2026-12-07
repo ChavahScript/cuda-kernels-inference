@@ -26,6 +26,14 @@ WARMUP, ITERS = 10, 50
 CLOCK_QUERY = (
     "nvidia-smi --query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw --format=csv,noheader"
 )
+# Microseconds the clocks were held down by the SW power cap, SW thermal, HW thermal and HW
+# power brake, in that order (SPEC 6), as bench/bench_util.h records them.
+CLOCK_EVENT_QUERY = (
+    "nvidia-smi --query-gpu=clocks_event_reasons_counters.sw_power_cap,"
+    "clocks_event_reasons_counters.sw_thermal_slowdown,"
+    "clocks_event_reasons_counters.hw_thermal_slowdown,"
+    "clocks_event_reasons_counters.hw_power_brake_slowdown --format=csv,noheader"
+)
 
 
 def shell(command: str) -> str:
@@ -33,8 +41,18 @@ def shell(command: str) -> str:
 
 
 def percentile(sorted_ms: list[float], q: float) -> float:
-    """Same rule as bench_util.h: element at index round(q * (n - 1))."""
+    """Same rule as bench_util.h: element at index floor(q * (n - 1) + 0.5)."""
     return sorted_ms[int(q * (len(sorted_ms) - 1) + 0.5)]
+
+
+def timing_fields(ms: list[float]) -> dict[str, float | int]:
+    """Median, p10, p25, p75, p90 (ms) and the call count of one row (SPEC 6, TESTING T7.5)."""
+    ordered = sorted(ms)
+    fields: dict[str, float | int] = {"median_ms": round(statistics.median(ordered), 6)}
+    for name, q in (("p10_ms", 0.1), ("p25_ms", 0.25), ("p75_ms", 0.75), ("p90_ms", 0.9)):
+        fields[name] = round(percentile(ordered, q), 6)
+    fields["iters"] = len(ordered)
+    return fields
 
 
 def time_call(fn, torch) -> list[float]:
@@ -94,6 +112,7 @@ def main() -> int:
 
     warnings.filterwarnings("ignore", message="Warning: Profiler clears events")
     clocks_before = shell(CLOCK_QUERY)
+    clock_events_before = shell(CLOCK_EVENT_QUERY)
     rows = []
     gen = torch.Generator(device="cuda").manual_seed(1600)
     for seq in SEQ_LENGTHS:
@@ -117,10 +136,7 @@ def main() -> int:
                 "dtype": "f16",
                 "shape": f"{BATCH}x{HEADS}x{seq}x{DIM}",
                 "causal": causal,
-                "median_ms": round(median, 6),
-                "p10_ms": round(percentile(ms, 0.1), 6),
-                "p90_ms": round(percentile(ms, 0.9), 6),
-                "iters": ITERS,
+                **timing_fields(ms),
                 "l2_flushed": False,
                 "checked": ok,
                 "tflops": round(flops / (median * 1e-3) / 1e12, 4),
@@ -139,6 +155,8 @@ def main() -> int:
         "cuda": f"torch {torch.__version__}, CUDA {torch.version.cuda}",
         "clocks_before": clocks_before,
         "clocks_after": shell(CLOCK_QUERY),
+        "clock_events_before": clock_events_before,
+        "clock_events_after": shell(CLOCK_EVENT_QUERY),
     }
     with open(args.out, "w") as f:
         json.dump({"meta": meta, "rows": rows}, f, indent=2)

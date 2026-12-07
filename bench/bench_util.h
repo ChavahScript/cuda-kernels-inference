@@ -26,9 +26,26 @@
   } while (0)
 
 struct TimingStats {
-  double median_ms = 0, p10_ms = 0, p90_ms = 0;
+  double median_ms = 0, p10_ms = 0, p25_ms = 0, p75_ms = 0, p90_ms = 0;
   int iters = 0;
 };
+
+// Order statistics of the call times (SPEC 6, TESTING T7.5): percentile q is the element at
+// index floor(q * (n - 1) + 0.5) of the sorted times. Takes the times in any order.
+inline TimingStats stats_of(std::vector<double> ms) {
+  TimingStats st;
+  if (ms.empty()) return st;
+  std::sort(ms.begin(), ms.end());
+  const size_t last = ms.size() - 1;
+  auto pick = [&](double q) { return ms[static_cast<size_t>(q * static_cast<double>(last) + 0.5)]; };
+  st.median_ms = pick(0.5);
+  st.p10_ms = pick(0.1);
+  st.p25_ms = pick(0.25);
+  st.p75_ms = pick(0.75);
+  st.p90_ms = pick(0.9);
+  st.iters = static_cast<int>(ms.size());
+  return st;
+}
 
 // Writes 128 MiB on the stream so the L2 cache does not hold the next kernel's input.
 class L2Flusher {
@@ -72,14 +89,7 @@ TimingStats time_kernel(Launch launch, cudaStream_t s, int warmup, int iters,
     cudaEventDestroy(start[i]);
     cudaEventDestroy(stop[i]);
   }
-  std::sort(ms.begin(), ms.end());
-  auto pick = [&](double q) { return ms[static_cast<size_t>(q * (iters - 1) + 0.5)]; };
-  TimingStats st;
-  st.median_ms = pick(0.5);
-  st.p10_ms = pick(0.1);
-  st.p90_ms = pick(0.9);
-  st.iters = iters;
-  return st;
+  return stats_of(std::move(ms));
 }
 
 // Returns the value after `--out` on the command line, or exits with a usage message.
@@ -124,6 +134,15 @@ inline std::string json_escape(const std::string& s) {
 inline constexpr const char* kClockQuery =
     "nvidia-smi --query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw --format=csv,noheader";
 
+// Time (microseconds since the driver loaded) the clocks were held down by the SW power cap,
+// SW thermal, HW thermal and HW power brake, in that order (SPEC 6). Read before and after a
+// run: the growth is the time the card was throttled during it.
+inline constexpr const char* kClockEventQuery =
+    "nvidia-smi --query-gpu=clocks_event_reasons_counters.sw_power_cap,"
+    "clocks_event_reasons_counters.sw_thermal_slowdown,"
+    "clocks_event_reasons_counters.hw_thermal_slowdown,"
+    "clocks_event_reasons_counters.hw_power_brake_slowdown --format=csv,noheader";
+
 // One result row of SPEC 10. Fields that do not apply stay NAN (numbers), -1 (causal) or "".
 struct Row {
   std::string kernel, version, dtype, shape;
@@ -136,13 +155,14 @@ struct Row {
 };
 
 // Collects rows and writes the JSON file of SPEC 10: a `meta` object (command, git commit
-// from CK_GIT, date, GPU, driver, CUDA version, L2 size, clocks before and after) and `rows`.
-// The clocks "before" are read when the object is created, "after" when write() runs.
+// from CK_GIT, date, GPU, driver, CUDA version, L2 size, clocks and clock-event counters before
+// and after) and `rows`. "Before" is read when the object is created, "after" when write() runs.
 class ResultFile {
  public:
   ResultFile(int argc, char** argv) : path_(out_path(argc, argv)) {
     for (int i = 0; i < argc; ++i) command_ += (i ? " " : "") + std::string(argv[i]);
     clocks_before_ = shell_output(kClockQuery);
+    clock_events_before_ = shell_output(kClockEventQuery);
   }
   void add(const Row& row) { rows_.push_back(row); }
   void add_meta(const std::string& name, double value) { extra_.emplace_back(name, value); }
@@ -173,7 +193,9 @@ class ResultFile {
       << __CUDACC_VER_BUILD__ << "\",\n";
     o << "    \"l2_cache_bytes\": " << prop.l2CacheSize << ",\n";
     o << "    \"clocks_before\": \"" << json_escape(clocks_before_) << "\",\n";
-    o << "    \"clocks_after\": \"" << json_escape(shell_output(kClockQuery)) << "\"";
+    o << "    \"clocks_after\": \"" << json_escape(shell_output(kClockQuery)) << "\",\n";
+    o << "    \"clock_events_before\": \"" << json_escape(clock_events_before_) << "\",\n";
+    o << "    \"clock_events_after\": \"" << json_escape(shell_output(kClockEventQuery)) << "\"";
     for (const auto& [name, value] : extra_) {
       char num[64];
       std::snprintf(num, sizeof num, "%.6g", value);
@@ -200,10 +222,10 @@ class ResultFile {
     s += ", \"shape\": \"" + r.shape + "\"";
     if (r.causal >= 0) s += ", \"causal\": " + std::to_string(r.causal);
     std::snprintf(buf, sizeof buf,
-                  ", \"median_ms\": %.6f, \"p10_ms\": %.6f, \"p90_ms\": %.6f, \"iters\": %d, "
-                  "\"l2_flushed\": %s, \"checked\": %s",
-                  r.t.median_ms, r.t.p10_ms, r.t.p90_ms, r.t.iters, r.l2_flushed ? "true" : "false",
-                  r.checked ? "true" : "false");
+                  ", \"median_ms\": %.6f, \"p10_ms\": %.6f, \"p25_ms\": %.6f, \"p75_ms\": %.6f, "
+                  "\"p90_ms\": %.6f, \"iters\": %d, \"l2_flushed\": %s, \"checked\": %s",
+                  r.t.median_ms, r.t.p10_ms, r.t.p25_ms, r.t.p75_ms, r.t.p90_ms, r.t.iters,
+                  r.l2_flushed ? "true" : "false", r.checked ? "true" : "false");
     s += buf;
     if (r.output_fits_l2) s += ", \"output_fits_l2\": true";
     auto num = [&](const char* key, double v, const char* fmt) {
@@ -219,7 +241,7 @@ class ResultFile {
     return s + "}";
   }
 
-  std::string path_, command_, clocks_before_;
+  std::string path_, command_, clocks_before_, clock_events_before_;
   std::vector<Row> rows_;
   std::vector<std::pair<std::string, double>> extra_;
 };
