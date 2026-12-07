@@ -27,6 +27,15 @@ int ck_reduce_sum_f32(const float* x, int64_t n, float* out, void* workspace,
 int ck_softmax_rows_f32(const float* x, float* y, int rows, int cols, void* stream);
 int ck_softmax_rows_f16(const void* x, void* y, int rows, int cols, void* stream);
 
+/* SPEC 14: the softmax of SPEC 2 for long rows (up to 2^24 columns), each row split across
+ * blocks. `workspace`: device memory of at least ck_softmax_long_workspace_bytes(rows, cols)
+ * bytes (the same size serves both dtypes). Deterministic. */
+size_t ck_softmax_long_workspace_bytes(int rows, int cols);
+int ck_softmax_long_f32(const float* x, float* y, int rows, int cols, void* workspace,
+                        size_t workspace_bytes, void* stream);
+int ck_softmax_long_f16(const void* x, void* y, int rows, int cols, void* workspace,
+                        size_t workspace_bytes, void* stream);
+
 /* SPEC 3: LayerNorm over the last dimension, biased variance, two-pass or Welford. */
 int ck_layernorm_f32(const float* x, const float* gamma, const float* beta, float* y,
                      int rows, int cols, float eps, void* stream);

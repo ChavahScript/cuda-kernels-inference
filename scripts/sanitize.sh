@@ -2,7 +2,7 @@
 # TESTING 6: compute-sanitizer on every CUDA test in small-shape mode (CK_TEST_SMALL=1).
 #   scripts/sanitize.sh > results/sanitizer.txt
 # memcheck (with leak check), racecheck and synccheck on every test_<family>, initcheck on
-# test_gemm and test_attention. One summary line per run; exit 1 if any run reports a problem.
+# test_gemm, test_attention and test_softmax_long. One summary line per run; exit 1 if any run reports a problem.
 set -uo pipefail
 cs=${COMPUTE_SANITIZER:-compute-sanitizer}
 export CK_TEST_SMALL=1
@@ -16,7 +16,7 @@ for t in build/tests/test_*; do
   # attach to and stops with "terminated before first instrumented API call".
   if [ "$name" = test_bench_util ]; then continue; fi
   tools="memcheck racecheck synccheck"
-  case "$name" in test_gemm | test_attention) tools="$tools initcheck" ;; esac
+  case "$name" in test_gemm | test_attention | test_softmax_long) tools="$tools initcheck" ;; esac
   for tool in $tools; do
     extra=()
     [ "$tool" = memcheck ] && extra=(--leak-check full)

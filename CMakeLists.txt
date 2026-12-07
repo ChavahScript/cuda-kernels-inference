@@ -29,6 +29,7 @@ endfunction()
 set(CK_SOURCES
   kernels/reduce.cu
   kernels/softmax.cu
+  kernels/softmax_long.cu
   kernels/layernorm.cu
   kernels/gemm.cu
   kernels/attention.cu)
@@ -64,7 +65,7 @@ ck_warnings(profile_kernel)
 
 # CUDA tests (TESTING.md). Exit code 77 = no GPU or not implemented: reported as skipped.
 enable_testing()
-foreach(name reduce softmax layernorm gemm attention)
+foreach(name reduce softmax softmax_long layernorm gemm attention)
   add_executable(test_${name} tests/cuda/test_${name}.cu)
   target_link_libraries(test_${name} PRIVATE ck CUDA::cublas)
   target_include_directories(test_${name} PRIVATE tests/cuda)

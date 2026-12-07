@@ -82,8 +82,10 @@ Each row runs for **naive and fused**, `causal ∈ {0, 1}`.
 |---|---|---|---|
 | T6.1 | `compute-sanitizer --tool memcheck --leak-check full` | every `test_<family>` | `ERROR SUMMARY: 0 errors` |
 | T6.2 | `compute-sanitizer --tool racecheck` | every `test_<family>` | `0 hazards` |
-| T6.3 | `compute-sanitizer --tool initcheck` | `test_gemm`, `test_attention` | `0 errors` |
+| T6.3 | `compute-sanitizer --tool initcheck` | `test_gemm`, `test_attention`, `test_softmax_long` (pass 2 reads the workspace that pass 1 writes) | `0 errors` |
 | T6.4 | `compute-sanitizer --tool synccheck` | every `test_<family>` | `0 errors` |
+
+In small mode `test_softmax_long` (SPEC 14) keeps the shapes `1×1, 1×7, 3×1000, 2×4097, 3×12289, 7×1048577` and the `constant` shape `2×4096`: a row must span several blocks, and `7×1048577` several row groups, for the sanitizers to see the split.
 
 The summary lines go to `results/sanitizer.txt`.
 
@@ -94,10 +96,10 @@ The summary lines go to `results/sanitizer.txt`.
 | T7.1 | copy-kernel bandwidth at 1 GiB is within 20 % of `cudaMemcpy` D2D at 1 GiB | both recorded in `results/bandwidth.json`; a larger gap means the copy kernel is the wrong denominator and is investigated before any % of copy is reported |
 | T7.2 | no memory-bound kernel exceeds 105 % of the bandwidth of its own kind of traffic: softmax and LayerNorm (read + write) of the copy kernel, the reduction (read only) of the read kernel of SPEC 7 (c) | if one does, the byte count or the cache flush is wrong; investigate, do not publish. (The reduction is also reported as % of copy; that figure can exceed 100 %, see SPEC 7.) Exception for softmax and LayerNorm rows whose output is smaller than the L2 cache (48 MB on the L4): their writes can stay in L2 as dirty lines and DRAM sees fewer bytes than counted (Nsight Compute: `dram__bytes_write.sum`, `results/ncu/dram-*.csv`). Such rows are marked `"output_fits_l2": true`, may exceed 105 %, and README does not use them. |
 | T7.3 | every benchmark row's kernel output was checked once in the same process against the key of its test (cheap check at the benchmark shape, cuBLAS for GEMM) | the result file has `"checked": true` per row; a row with `false` is not shown in README |
-| T7.4 | clocks before and after are recorded | present in every `meta`; in the runs of 2026-12-06 (`results/unlocked/`, `results/locked/`) also the clock-event counters of SPEC 6, checked by `tests/py/test_results_files.py` |
-| T7.5 | the timer's order statistics (SPEC 6): `stats_of` in `bench/bench_util.h` (CTest `test_bench_util`, host code only, runs without a GPU) and `percentile` / `timing_fields` in `bench/attention_torch.py` (`tests/py/test_bench_stats.py`), on the times 1 to N ms in shuffled order for N = 50, 10 and 1 (`scripts/sanitize.sh` skips `test_bench_util`: it makes no CUDA call for compute-sanitizer to attach to) | percentile `q` (0.1, 0.25, 0.5, 0.75, 0.9) is the element at index `⌊q·(N − 1) + 0.5⌋` of the sorted times; the Python median is the mean of the two middle times |
+| T7.4 | clocks before and after are recorded | present in every `meta`; in the runs of 2026-12-06 (`results/unlocked/`, `results/locked/`) and in `results/locked/softmax-long.json` and `softmax-long-torch.json` (SPEC 14) also the clock-event counters of SPEC 6, checked by `tests/py/test_results_files.py` |
+| T7.5 | the timer's order statistics (SPEC 6): `stats_of` in `bench/bench_util.h` (CTest `test_bench_util`, host code only, runs without a GPU) `percentile` / `timing_fields` in `bench/attention_torch.py` and `timing_fields` in `bench/softmax_long_torch.py` (`tests/py/test_bench_stats.py`), on the times 1 to N ms in shuffled order for N = 50, 10 and 1 (`scripts/sanitize.sh` skips `test_bench_util`: it makes no CUDA call for compute-sanitizer to attach to) | percentile `q` (0.1, 0.25, 0.5, 0.75, 0.9) is the element at index `⌊q·(N − 1) + 0.5⌋` of the sorted times; the median of `bench/attention_torch.py` is the mean of the two middle times, that of `bench/softmax_long_torch.py` follows the index rule |
 | T7.6 | trace summary and clock choice (SPEC 6, amendment of 2026-12-06): `scripts/gpu_trace.py` on a hand-made trace and supported-clocks list (`tests/py/test_gpu_trace.py`) | the values worked out in the test |
-| T7.7 | the runs of 2026-12-06 as committed (`tests/py/test_results_files.py`) | every row has `p10 ≤ p25 ≤ median ≤ p75 ≤ p90`; in `results/locked/` the trace of the whole run has no sample with a throttle reason and one SM clock in every sample with utilisation of at least 90 %, and every benchmark's `clocks_before` and `clocks_after` read that clock and memory at 6251 MHz (the clock-event counters are not used here: SPEC 6, correction to steps 3 and 4) |
+| T7.7 | the runs of 2026-12-06 as committed (`tests/py/test_results_files.py`) | every row has `p10 ≤ p25 ≤ median ≤ p75 ≤ p90`; in `results/locked/` the trace of the whole run has no sample with a throttle reason and one SM clock in every sample with utilisation of at least 90 %, and every benchmark's `clocks_before` and `clocks_after` read that clock and memory at 6251 MHz (the clock-event counters are not used here: SPEC 6, correction to steps 3 and 4). The same holds for the SPEC 14 run: `results/locked/softmax-long.json`, `softmax-long-torch.json` and their trace `gpu-trace-softmax-long.json` |
 
 ## 8. Inference (SPEC 9)
 
@@ -145,3 +147,22 @@ A check that has never failed counts for nothing. After the code passes, the rev
 | attention fused: running output not rescaled when the max grows | T5.2 |
 | attention fused: causal mask `j ≥ i` instead of `j > i` | T5.3 |
 | attention: scale `1/D` instead of `1/sqrt(D)` | T5.1 |
+| long-row softmax: chunk sums merged without the factor `exp(m_k − M)` | T12.1, T12.2 |
+| long-row softmax: row offset computed as if each row were padded to whole chunks | T12.1 on sizes that are not multiples of 4096, T12.7 |
+| long-row softmax: a chunk of only `-inf` not given the sum 0 (its `exp(-inf - -inf)` is NaN) | T12.3 |
+
+## 12. Long-row softmax (SPEC 14)
+
+Every row runs the shapes of SPEC 14 unless it names others. The output buffer is filled with NaN bytes (`0xFF`) before each call, so an element the kernel does not write fails the check.
+
+| # | Check | Shapes | Pass |
+|---|---|---|---|
+| T12.1 | fp32 `normal` | all SPEC 14 shapes | `atol 1e-30, rtol 1e-5`; each row sums to 1 within `1e-5` |
+| T12.2 | fp32 `large` and `offset` | all shapes | as T12.1; no `inf`/NaN in the output |
+| T12.3 | fp32 `masked` (whole chunks of `-inf` in rows of three or more chunks) | all shapes with `cols ≥ 2` | as T12.1; masked entries exactly `0` |
+| T12.4 | fp16 `normal`, `large`, `offset`, `masked` | as T12.1–T12.3 | `atol 2^-24, rtol 2e-3`; row sums within `2^-11 + cols·2^-25 + 1e-5`; masked entries exactly `0` |
+| T12.5 | `constant` (0.5), fp32 and fp16 | `2×4096`, `1×16777216` | every output exactly `2^-12` and `2^-24` |
+| T12.6 | determinism | `7×1048577`, fp32 `normal` | three calls give the same bits |
+| T12.7 | no writes outside `y` | `2×4097`, `3×12289`, fp32 and fp16 `normal` | 4 KiB guard bands before and after `y`, filled with `0xFF` bytes, unchanged |
+| T12.8 (py) | fp32 and fp16, `normal` and `offset`, against `torch.softmax(x.double(), -1)`; `masked` entries exactly `0` | `3×32769, 2×1048577` | as T12.1 / T12.4; the error of PyTorch's own fp32 or fp16 result is printed beside ours, not checked |
+| T12.9 | bad arguments | `rows = 0`, `cols = 0`, `rows = 2^20 + 1`, `cols = 2^24 + 1`, null `x`, `y` or workspace, `x == y`, `workspace_bytes` one byte short | `CK_ERR_INVALID` |

@@ -48,6 +48,9 @@ def lib() -> ctypes.CDLL:
         "ck_reduce_sum_f32": ([p, i64, p, p, sz, p], i),
         "ck_softmax_rows_f32": ([p, p, i, i, p], i),
         "ck_softmax_rows_f16": ([p, p, i, i, p], i),
+        "ck_softmax_long_workspace_bytes": ([i, i], sz),
+        "ck_softmax_long_f32": ([p, p, i, i, p, sz, p], i),
+        "ck_softmax_long_f16": ([p, p, i, i, p, sz, p], i),
         "ck_layernorm_f32": ([p, p, p, p, i, i, f, p], i),
         "ck_layernorm_f16": ([p, p, p, p, i, i, f, p], i),
         "ck_gemm_f16f32": ([i, p, p, p, i, i, i, p], i),
@@ -102,6 +105,19 @@ def softmax_rows(x):
     y = torch.empty_like(x)
     name = {torch.float32: "ck_softmax_rows_f32", torch.float16: "ck_softmax_rows_f16"}[x.dtype]
     _call(name, _ptr(x), _ptr(y), x.shape[0], x.shape[1], _stream())
+    return y
+
+
+def softmax_long(x):
+    """SPEC 14. x: 2-D float32 or float16 CUDA tensor (long rows). Returns y, same dtype."""
+    import torch
+
+    rows, cols = x.shape
+    y = torch.empty_like(x)
+    nbytes = lib().ck_softmax_long_workspace_bytes(rows, cols)
+    ws = torch.empty(max(nbytes, 1), dtype=torch.uint8, device=x.device)
+    name = {torch.float32: "ck_softmax_long_f32", torch.float16: "ck_softmax_long_f16"}[x.dtype]
+    _call(name, _ptr(x), _ptr(y), rows, cols, _ptr(ws), nbytes, _stream())
     return y
 
 

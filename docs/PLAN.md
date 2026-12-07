@@ -65,6 +65,16 @@ Run log: [LOG.md](../LOG.md), "Clock lock and re-timing".
 - [x] README table with locked and unlocked numbers and their IQR — T9.1, T9.2
 - [ ] clocks back to default (`sudo nvidia-smi -rgc`, `sudo nvidia-smi -rmc`): left locked on 2026-12-06 for the next steps of that day's work, whose last step resets them
 
+## M8. Long-row softmax (SPEC 14)
+
+Run log: [LOG.md](../LOG.md), "Long-row softmax".
+
+- [ ] SPEC 14 and TESTING 12 written before the code; the tests fail against a stub
+- [ ] `kernels/softmax_long.cu`: one row split across blocks, statistics from one read, rows in groups sized to the L2 — T12.1–T12.9
+- [ ] sanitizers clean (TESTING 6) and the three planted bugs of TESTING 11 caught
+- [ ] `results/locked/softmax-long.json` and `softmax-long-torch.json` under the locked clock, with their trace — T7.2–T7.7
+- [ ] README rows
+
 ## Not done
 
 Out of scope from the start, so that what is built is right:
