@@ -204,8 +204,9 @@ def run_gpu(args, argv) -> int:
     cpu = json.loads(cpu_file.read_text())
     th = cpu["thresholds"]
     providers = {}
-    for name in ("cuda", "cuda-fp32", "trt"):
-        path = args.results / f"inference-{name}.json"
+    runs = args.runs or args.results  # the run files; the thresholds stay those of args.results
+    for name in [p for p in model.PROVIDERS if p != "cpu"]:
+        path = runs / f"inference-{name}.json"
         if not path.is_file() or json.loads(path.read_text()).get("status") != "ok":
             continue
         per_text = []
@@ -224,6 +225,7 @@ def run_gpu(args, argv) -> int:
         providers[name] = {"valid": all(r["pass"] for r in per_text), "per_text": per_text}
     result = {
         "meta": _meta(argv),
+        "runs": str(runs),
         "rule": "C",
         "thresholds": th,
         "reference_transcripts": cpu["reference_transcripts"],
@@ -239,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("mode", choices=("cpu", "gpu"))
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--results", type=Path, default=model.ROOT / "results")
+    ap.add_argument("--runs", type=Path, help="folder of the run files (default: --results)")
     ap.add_argument("--scratch", type=Path, default=model.OUT_DIR / "asr-scratch")
     args = ap.parse_args(argv)
     return run_cpu(args, argv) if args.mode == "cpu" else run_gpu(args, argv)

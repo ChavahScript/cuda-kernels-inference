@@ -24,10 +24,12 @@ from pathlib import Path
 
 import numpy as np
 
-from inference import metrics, model
+from inference import metrics, model, split
 
 EXPECTED_INPUTS = {"input_ids", "style", "speed"}
 KEPT_PASSES = 2  # waveforms of these timed passes go to inference/out/ (check.py needs two)
+SPLIT_DIR = model.ROOT / "models" / "kokoro-split"  # the pieces of `trt-split` (SPEC 9)
+SPLIT_CACHE = model.ROOT / "models" / "trt-cache-split"
 
 
 def prepare(texts: list[dict], vocab: dict[str, int], voice: np.ndarray) -> list[dict]:
@@ -62,11 +64,29 @@ def prepare(texts: list[dict], vocab: dict[str, int], voice: np.ndarray) -> list
 def create_session(provider: str, model_path: Path, trt_cache: Path, verbose: bool = False):
     import onnxruntime as ort
 
+    if provider == "trt-split":
+        return create_split_session(verbose)
     return ort.InferenceSession(
         str(model_path),
         sess_options=model.session_options(verbose),
         providers=model.provider_list(provider, trt_cache),
     )
+
+
+def create_split_session(verbose: bool = False) -> split.SplitSession:
+    """One TensorRT-only session per piece written by split.write_pieces (SPEC 9, 2026-12-07)."""
+    import onnxruntime as ort
+
+    providers = split.provider_lists(SPLIT_CACHE)
+    sessions = {}
+    for piece, _, _ in split.PIECES:
+        opts = model.session_options(verbose)
+        for key, value in split.session_config().items():
+            opts.add_session_config_entry(key, value)
+        sessions[piece] = ort.InferenceSession(
+            str(SPLIT_DIR / f"{piece}.onnx"), sess_options=opts, providers=providers[piece]
+        )
+    return split.SplitSession(sessions)
 
 
 @contextlib.contextmanager
@@ -162,6 +182,9 @@ def main(argv: list[str] | None = None) -> int:
     import onnxruntime as ort
 
     result["ort_version"] = ort.__version__
+    if args.provider == "trt-split":
+        paths = split.write_pieces(model_path, SPLIT_DIR)
+        result["pieces"] = {piece: {"sha256": model.sha256_file(p)} for piece, p in paths.items()}
     failure: Exception | None = None
     with captured_stderr() as native:
         try:
@@ -213,6 +236,9 @@ def main(argv: list[str] | None = None) -> int:
                             write_wav(Path(f"{stem}.wav"), samples)
             if session.get_providers() != used:
                 raise RuntimeError(f"providers changed during the run: {session.get_providers()}")
+            if args.provider == "trt-split":
+                for piece, names in session.providers_by_piece().items():
+                    result["pieces"][piece]["providers_used"] = names
             result.update(
                 status="ok",
                 providers_used=used,
@@ -228,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
             failure = err
     if failure is not None:
         errors = error_lines(native["text"])
-        if args.provider != "trt":
+        if not args.provider.startswith("trt"):
             print(native["text"][-2000:], file=sys.stderr)
             raise failure
         reason = f"{type(failure).__name__}: {failure}"[:1500]
