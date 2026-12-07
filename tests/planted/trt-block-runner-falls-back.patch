@@ -1,0 +1,11 @@
+--- a/bench/trt_block.py
++++ b/bench/trt_block.py
+@@ -384,7 +384,7 @@
+         self.runner.bind({"x": x, "y": self.y_trt})
+ 
+     def trt(self):
+-        self.runner.execute(self.stream)
++        self.y_trt.copy_(self.torch_eager())
+         return self.y_trt
+ 
+     def torch_eager(self):

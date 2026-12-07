@@ -1,0 +1,11 @@
+--- a/bench/trt_block.py
++++ b/bench/trt_block.py
+@@ -208,7 +208,7 @@
+     a = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(bsz, seq, d)
+     x1 = x + F.linear(a, p["w_o"])
+     h2 = F.layer_norm(x1, (d,), p["ln2_w"], p["ln2_b"], EPS)
+-    g = F.gelu(F.linear(h2, p["w_1"]))
++    g = F.gelu(F.linear(h2, p["w_1"]), approximate="tanh")
+     y = x1 + F.linear(g, p["w_2"])
+     if parts is not None:
+         parts.update(h=h, q=q, k=k, v=v, a=a, h2=h2, g=g)

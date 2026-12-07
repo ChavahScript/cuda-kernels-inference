@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # TESTING 11: planted bugs. For each patch in tests/planted/: copy the tree to a scratch
 # directory, apply the patch, build the test executable, run it, and require that it FAILS.
+# A case whose test starts with `py:` runs that pytest node instead, with the repository's
+# .venv, build/libck.so and TensorRT engines (models/trt-block/), which are not copied.
 # One line per bug; exit 1 if a patch does not apply, does not build, or is not caught.
 #   scripts/planted.sh > results/planted.txt        (on the GPU host, from the repository root)
 # Names given as arguments run only those patches. Each bug gets its own scratch directory under $CK_PLANTED_DIR (default ~/work/planted-scratch);
@@ -25,18 +27,36 @@ cases=(
   "softmax-long-no-rescale:test_softmax_long"
   "softmax-long-row-pitch:test_softmax_long"
   "softmax-long-masked-chunk-nan:test_softmax_long"
+  "trt-block-head-split:py:tests/py/test_trt_block.py::test_block_matches_a_loop_implementation"
+  "trt-block-gelu-tanh:py:tests/py/test_trt_block.py::test_block_matches_a_loop_implementation"
+  "trt-block-runner-falls-back:py:tests/py/test_trt_block.py::test_block_engine"
 )
 status=0
 for entry in "${cases[@]}"; do
   name=${entry%%:*}
-  test=${entry##*:}
+  test=${entry#*:}
   if [ "$#" -gt 0 ] && ! printf '%s\n' "$@" | grep -qx "$name"; then continue; fi
   dir=$scratch/$name
   mkdir -p "$dir"
-  tar -C "$root" --exclude=./build --exclude=./.venv --exclude=./.git --exclude=./results -cf - . | tar -C "$dir" -xf -
+  tar -C "$root" --exclude=./build --exclude=./.venv --exclude=./.git --exclude=./results \
+    --exclude=./models --exclude=./inference/out -cf - . | tar -C "$dir" -xf -
   if ! (cd "$dir" && patch -p1 -s < "$root/tests/planted/$name.patch"); then
     echo "$name: PATCH DOES NOT APPLY"
     status=1
+    continue
+  fi
+  if [ "${test#py:}" != "$test" ]; then
+    node=${test#py:}
+    (cd "$dir" && CK_LIB="$root/build/libck.so" CK_TRT_DIR="$root/models/trt-block" \
+      "$root/.venv/bin/python" -m pytest -q -p no:cacheprovider "$node" > run.log 2>&1)
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      echo "$name: NOT CAUGHT by $node"
+      status=1
+    else
+      first=$(grep -m 1 '^E ' "$dir/run.log" | sed 's/^E *//' | cut -c1-110)
+      echo "$name: caught by $node (exit $rc: $first)"
+    fi
     continue
   fi
   if ! (cd "$dir" && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release > /dev/null &&
