@@ -1,0 +1,32 @@
+{
+  "parts": 1,
+  "samples": 68,
+  "seconds": 33.73,
+  "sm_mhz": {
+    "min": 810,
+    "median": 810.0,
+    "max": 810
+  },
+  "sm_mhz_busy": {
+    "samples": 16,
+    "min": 810,
+    "median": 810.0,
+    "max": 810
+  },
+  "busy_threshold_pct": 90,
+  "mem_mhz": {
+    "min": 6251,
+    "max": 6251
+  },
+  "power_w_max": 37.2,
+  "temperature_c_max": 39.31,
+  "power_capped_samples": 0,
+  "throttled_samples": 0,
+  "sm_mhz_median_power_capped": null,
+  "counter_growth_s": {
+    "sw_power_cap": 8.748157,
+    "sw_thermal_slowdown": 0.0,
+    "hw_thermal_slowdown": 0.0,
+    "hw_power_brake_slowdown": 0.0
+  }
+}

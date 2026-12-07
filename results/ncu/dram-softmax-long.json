@@ -1,0 +1,36 @@
+{
+  "dram-softmax-long-f32-64x1048576": {
+    "launches": 44,
+    "read": 305781120.0,
+    "write": 273223680.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<float>(const T1 *, int, int, float2 *)": {
+        "launches": 22,
+        "read": 305714432.0,
+        "write": 104865280.0
+      },
+      "void <unnamed>::write_kernel<float>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 22,
+        "read": 66688.0,
+        "write": 168358400.0
+      }
+    }
+  },
+  "dram-softmax-long-f16-64x1048576": {
+    "launches": 22,
+    "read": 150302464.0,
+    "write": 155926912.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<__half>(const T1 *, int, int, float2 *)": {
+        "launches": 11,
+        "read": 150225280.0,
+        "write": 43229696.0
+      },
+      "void <unnamed>::write_kernel<__half>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 11,
+        "read": 77184.0,
+        "write": 112697216.0
+      }
+    }
+  }
+}
