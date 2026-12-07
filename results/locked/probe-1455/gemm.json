@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "command": "build/bench/bench_gemm --out results/locked/probe-1455/gemm.json",
+    "git": "5055c0b",
+    "date": "2026-12-07T03:40:11Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "13.5.37",
+    "l2_cache_bytes": 50331648,
+    "clocks_before": "1455 MHz, 6251 MHz, 48.47, 23.92 W",
+    "clocks_after": "1365 MHz, 6251 MHz, 67.34, 70.72 W",
+    "clock_events_before": "183688745 us, 0 us, 0 us, 0 us",
+    "clock_events_after": "257579846 us, 0 us, 0 us, 0 us"
+  },
+  "rows": [
+    {"kernel": "gemm", "version": "cublas", "dtype": "f16f32", "shape": "1024x1024x1024", "median_ms": 0.050176, "p10_ms": 0.050176, "p25_ms": 0.050176, "p75_ms": 0.051200, "p90_ms": 0.051200, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 42.7990, "pct_cublas": 100.00},
+    {"kernel": "gemm", "version": "v1_naive", "dtype": "f16f32", "shape": "1024x1024x1024", "median_ms": 1.631232, "p10_ms": 1.630208, "p25_ms": 1.630208, "p75_ms": 1.631232, "p90_ms": 1.632256, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 1.3165, "pct_cublas": 3.08},
+    {"kernel": "gemm", "version": "v2_smem_tiled", "dtype": "f16f32", "shape": "1024x1024x1024", "median_ms": 1.266688, "p10_ms": 1.266688, "p25_ms": 1.266688, "p75_ms": 1.267712, "p90_ms": 1.267712, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 1.6954, "pct_cublas": 3.96},
+    {"kernel": "gemm", "version": "v3_reg_blocked", "dtype": "f16f32", "shape": "1024x1024x1024", "median_ms": 0.505856, "p10_ms": 0.503808, "p25_ms": 0.504832, "p75_ms": 0.506880, "p90_ms": 0.507904, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 4.2452, "pct_cublas": 9.92},
+    {"kernel": "gemm", "version": "v4_tensor_core", "dtype": "f16f32", "shape": "1024x1024x1024", "median_ms": 0.077824, "p10_ms": 0.077824, "p25_ms": 0.077824, "p75_ms": 0.077824, "p90_ms": 0.078848, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 27.5941, "pct_cublas": 64.47},
+    {"kernel": "gemm", "version": "cublas", "dtype": "f16f32", "shape": "2048x2048x2048", "median_ms": 0.248832, "p10_ms": 0.247808, "p25_ms": 0.247808, "p75_ms": 0.248832, "p90_ms": 0.249856, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 69.0420, "pct_cublas": 100.00},
+    {"kernel": "gemm", "version": "v1_naive", "dtype": "f16f32", "shape": "2048x2048x2048", "median_ms": 12.892160, "p10_ms": 12.889088, "p25_ms": 12.891136, "p75_ms": 12.893184, "p90_ms": 12.894208, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 1.3326, "pct_cublas": 1.93},
+    {"kernel": "gemm", "version": "v2_smem_tiled", "dtype": "f16f32", "shape": "2048x2048x2048", "median_ms": 9.930752, "p10_ms": 9.929728, "p25_ms": 9.929728, "p75_ms": 9.930752, "p90_ms": 9.930752, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 1.7300, "pct_cublas": 2.51},
+    {"kernel": "gemm", "version": "v3_reg_blocked", "dtype": "f16f32", "shape": "2048x2048x2048", "median_ms": 2.432000, "p10_ms": 2.430976, "p25_ms": 2.430976, "p75_ms": 2.433024, "p90_ms": 2.434048, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 7.0641, "pct_cublas": 10.23},
+    {"kernel": "gemm", "version": "v4_tensor_core", "dtype": "f16f32", "shape": "2048x2048x2048", "median_ms": 0.428032, "p10_ms": 0.427008, "p25_ms": 0.427008, "p75_ms": 0.429056, "p90_ms": 0.430080, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 40.1369, "pct_cublas": 58.13},
+    {"kernel": "gemm", "version": "cublas", "dtype": "f16f32", "shape": "4096x4096x4096", "median_ms": 2.881536, "p10_ms": 1.871872, "p25_ms": 2.698240, "p75_ms": 3.037184, "p90_ms": 3.092480, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 47.6964, "pct_cublas": 100.00},
+    {"kernel": "gemm", "version": "v1_naive", "dtype": "f16f32", "shape": "4096x4096x4096", "median_ms": 102.781952, "p10_ms": 102.774780, "p25_ms": 102.778877, "p75_ms": 102.783997, "p90_ms": 102.785027, "iters": 10, "l2_flushed": false, "checked": true, "tflops": 1.3372, "pct_cublas": 2.80},
+    {"kernel": "gemm", "version": "v2_smem_tiled", "dtype": "f16f32", "shape": "4096x4096x4096", "median_ms": 79.438850, "p10_ms": 79.428612, "p25_ms": 79.431679, "p75_ms": 79.443970, "p90_ms": 79.447037, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 1.7301, "pct_cublas": 3.63},
+    {"kernel": "gemm", "version": "v3_reg_blocked", "dtype": "f16f32", "shape": "4096x4096x4096", "median_ms": 17.043455, "p10_ms": 17.034241, "p25_ms": 17.038401, "p75_ms": 17.046528, "p90_ms": 17.050625, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 8.0640, "pct_cublas": 16.91},
+    {"kernel": "gemm", "version": "v4_tensor_core", "dtype": "f16f32", "shape": "4096x4096x4096", "median_ms": 3.226624, "p10_ms": 3.213312, "p25_ms": 3.218432, "p75_ms": 3.245056, "p90_ms": 3.257344, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 42.5953, "pct_cublas": 89.30},
+    {"kernel": "gemm", "version": "cublas", "dtype": "f16f32", "shape": "8192x8192x8192", "median_ms": 21.903360, "p10_ms": 21.540865, "p25_ms": 21.772287, "p75_ms": 23.744513, "p90_ms": 23.830528, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 50.1983, "pct_cublas": 100.00},
+    {"kernel": "gemm", "version": "v2_smem_tiled", "dtype": "f16f32", "shape": "8192x8192x8192", "median_ms": 700.021790, "p10_ms": 699.998230, "p25_ms": 700.007446, "p75_ms": 700.381165, "p90_ms": 700.388367, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 1.5707, "pct_cublas": 3.13},
+    {"kernel": "gemm", "version": "v3_reg_blocked", "dtype": "f16f32", "shape": "8192x8192x8192", "median_ms": 151.278595, "p10_ms": 149.808121, "p25_ms": 150.617081, "p75_ms": 152.017914, "p90_ms": 152.534012, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 7.2681, "pct_cublas": 14.48},
+    {"kernel": "gemm", "version": "v4_tensor_core", "dtype": "f16f32", "shape": "8192x8192x8192", "median_ms": 34.428928, "p10_ms": 34.082817, "p25_ms": 34.242561, "p75_ms": 34.588673, "p90_ms": 34.672642, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 31.9357, "pct_cublas": 63.62},
+    {"kernel": "gemm", "version": "cublas", "dtype": "f16f32", "shape": "8192x8192x1024", "median_ms": 3.463168, "p10_ms": 3.040256, "p25_ms": 3.457024, "p75_ms": 3.599360, "p90_ms": 3.631104, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 39.6859, "pct_cublas": 100.00},
+    {"kernel": "gemm", "version": "v2_smem_tiled", "dtype": "f16f32", "shape": "8192x8192x1024", "median_ms": 79.397888, "p10_ms": 79.393890, "p25_ms": 79.395844, "p75_ms": 79.399933, "p90_ms": 79.401985, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 1.7310, "pct_cublas": 4.36},
+    {"kernel": "gemm", "version": "v3_reg_blocked", "dtype": "f16f32", "shape": "8192x8192x1024", "median_ms": 16.793600, "p10_ms": 16.787457, "p25_ms": 16.789503, "p75_ms": 16.798719, "p90_ms": 17.337343, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 8.1840, "pct_cublas": 20.62},
+    {"kernel": "gemm", "version": "v4_tensor_core", "dtype": "f16f32", "shape": "8192x8192x1024", "median_ms": 3.690496, "p10_ms": 3.630080, "p25_ms": 3.658752, "p75_ms": 3.739648, "p90_ms": 3.751936, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 37.2413, "pct_cublas": 93.84},
+    {"kernel": "gemm", "version": "cublas", "dtype": "f16f32", "shape": "4096x4096x4095", "median_ms": 3.531776, "p10_ms": 3.365888, "p25_ms": 3.488768, "p75_ms": 3.534848, "p90_ms": 3.535872, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 38.9055, "pct_cublas": 100.00},
+    {"kernel": "gemm", "version": "v3_reg_blocked", "dtype": "f16f32", "shape": "4096x4096x4095", "median_ms": 17.132544, "p10_ms": 17.123327, "p25_ms": 17.128448, "p75_ms": 17.141760, "p90_ms": 17.144833, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 8.0201, "pct_cublas": 20.61},
+    {"kernel": "gemm", "version": "v4_tensor_core", "dtype": "f16f32", "shape": "4096x4096x4095", "median_ms": 5.593088, "p10_ms": 5.529600, "p25_ms": 5.544960, "p75_ms": 5.620736, "p90_ms": 5.648384, "iters": 50, "l2_flushed": false, "checked": true, "tflops": 24.5670, "pct_cublas": 63.15}
+  ]
+}

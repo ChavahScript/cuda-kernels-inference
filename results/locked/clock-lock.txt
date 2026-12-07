@@ -1,0 +1,120 @@
+# Clock lock of SPEC 6 (amendment of 2026-12-06). Commands as run on the GPU host, with nvidia-smi replies.
+# Choice: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --summary results/unlocked/gpu-trace.json
+#   -> S = 1635.0 MHz, 0.95 * S = 1553.25 MHz, F = 1545 MHz
+
+## 2026-12-07T03:36:01Z state before any lock
+clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], clocks_event_reasons.active
+2040 MHz, 6251 MHz, 48.88, 28.94 W, 0x0000000000000001
+
+## 2026-12-07T03:36:01Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lmc 6251,6251
+Memory clocks set to "(memClkMin 6251, memClkMax 6251)" for GPU 00000000:31:00.0
+All done.
+exit 0
+
+## 2026-12-07T03:36:01Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 1545,1545
+GPU clocks set to "(gpuClkMin 1545, gpuClkMax 1545)" for GPU 00000000:31:00.0
+All done.
+exit 0
+
+## 2026-12-07T03:36:01Z state after the lock
+clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], clocks_event_reasons.active
+1545 MHz, 6251 MHz, 48.97, 29.16 W, 0x0000000000000001
+
+# Probe at 1545 MHz failed (results/locked/probe-1545/: 40 samples with the power-cap reason, busy SM clock down to 825 MHz).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 1545 -> F = 1455 MHz
+## 2026-12-07T03:38:53Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 1455,1455
+GPU clocks set to "(gpuClkMin 1455, gpuClkMax 1455)" for GPU 00000000:31:00.0
+All done.
+exit 0
+1455 MHz, 6251 MHz, 48.62, 24.42 W, 0x0000000000000001
+
+# Probe at 1455 MHz failed (results/locked/probe-1455/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 1455 -> F = 1380 MHz
+## 2026-12-07T03:40:36Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 1380,1380
+GPU clocks set to "(gpuClkMin 1380, gpuClkMax 1380)" for GPU 00000000:31:00.0
+All done.
+exit 0
+1380 MHz, 6251 MHz, 54.91, 24.27 W, 0x0000000000000001
+
+# Probe at 1380 MHz failed (results/locked/probe-1380/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 1380 -> F = 1305 MHz
+## 2026-12-07T03:42:20Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 1305,1305
+GPU clocks set to "(gpuClkMin 1305, gpuClkMax 1305)" for GPU 00000000:31:00.0
+All done.
+exit 0
+1305 MHz, 6251 MHz, 57.19, 24.16 W, 0x0000000000000001
+
+# Probe at 1305 MHz failed (results/locked/probe-1305/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 1305 -> F = 1230 MHz
+## 2026-12-07T03:43:49Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 1230,1230
+GPU clocks set to "(gpuClkMin 1230, gpuClkMax 1230)" for GPU 00000000:31:00.0
+All done.
+exit 0
+1230 MHz, 6251 MHz, 61.91, 24.18 W, 0x0000000000000001
+
+# Probe at 1230 MHz failed (results/locked/probe-1230/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 1230 -> F = 1155 MHz
+## 2026-12-07T03:45:31Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 1155,1155
+GPU clocks set to "(gpuClkMin 1155, gpuClkMax 1155)" for GPU 00000000:31:00.0
+All done.
+exit 0
+1155 MHz, 6251 MHz, 60.28, 23.69 W, 0x0000000000000001
+
+# Probe at 1155 MHz failed (results/locked/probe-1155/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 1155 -> F = 1095 MHz
+## 2026-12-07T03:47:09Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 1095,1095
+GPU clocks set to "(gpuClkMin 1095, gpuClkMax 1095)" for GPU 00000000:31:00.0
+All done.
+exit 0
+1095 MHz, 6251 MHz, 61.12, 23.41 W, 0x0000000000000000
+
+# Probe at 1095 MHz failed (results/locked/probe-1095/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 1095 -> F = 1035 MHz
+## 2026-12-07T03:50:31Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 1035,1035
+GPU clocks set to "(gpuClkMin 1035, gpuClkMax 1035)" for GPU 00000000:31:00.0
+All done.
+exit 0
+1035 MHz, 6251 MHz, 47.41, 21.63 W, 0x0000000000000001
+
+# Probe at 1035 MHz failed (results/locked/probe-1035/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 1035 -> F = 975 MHz
+## 2026-12-07T03:52:19Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 975,975
+GPU clocks set to "(gpuClkMin 975, gpuClkMax 975)" for GPU 00000000:31:00.0
+All done.
+exit 0
+975 MHz, 6251 MHz, 54.25, 22.20 W, 0x0000000000000001
+
+# Probe at 975 MHz failed (results/locked/probe-975/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 975 -> F = 915 MHz
+## 2026-12-07T03:54:40Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 915,915
+GPU clocks set to "(gpuClkMin 915, gpuClkMax 915)" for GPU 00000000:31:00.0
+All done.
+exit 0
+915 MHz, 6251 MHz, 51.16, 21.78 W, 0x0000000000000001
+
+# Probe at 915 MHz failed (results/locked/probe-915/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 915 -> F = 855 MHz
+## 2026-12-07T03:56:40Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 855,855
+GPU clocks set to "(gpuClkMin 855, gpuClkMax 855)" for GPU 00000000:31:00.0
+All done.
+exit 0
+855 MHz, 6251 MHz, 54.66, 22.06 W, 0x0000000000000001
+
+# Probe at 855 MHz failed (results/locked/probe-855/).
+# Next: python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt --mhz 855 -> F = 810 MHz
+## 2026-12-07T03:59:08Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 810,810
+GPU clocks set to "(gpuClkMin 810, gpuClkMax 810)" for GPU 00000000:31:00.0
+All done.
+exit 0
+810 MHz, 6251 MHz, 51.44, 21.66 W, 0x0000000000000001
+
+# Probe at 810 MHz passed (results/locked/probe-810/: 0 throttled samples of 266, every busy sample at 810 MHz). F = 810 MHz; the lock above stays for the locked run.
+## 2026-12-07T04:01:34Z state before the locked run
+810 MHz, 6251 MHz, 51.44, 21.61 W, 0x0000000000000001
+
+## 2026-12-07T04:08:39Z power limits and maximum clocks (read only; nothing here was changed)
+power.limit [W], enforced.power.limit [W], power.default_limit [W], power.min_limit [W], power.max_limit [W], clocks.max.sm [MHz], clocks.max.memory [MHz]
+72.00 W, 72.00 W, 72.00 W, 40.00 W, 72.00 W, 2040 MHz, 6251 MHz
+
+## 2026-12-07T04:08:39Z state after the locked run
+810 MHz, 6251 MHz, 40.09, 20.77 W, 0x0000000000000001
