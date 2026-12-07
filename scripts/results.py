@@ -242,6 +242,12 @@ PROVIDERS = [
     ("cuda-fp32", "GPU, CUDA provider, TF32 off"),
     ("trt", "GPU, TensorRT"),
 ]
+# Kokoro-82M with the clocks locked (SPEC 9, amendment of 2026-12-07): results/locked/ only.
+LOCKED_PROVIDERS = [
+    ("cpu", "CPU, 4 vCPUs"),
+    ("cuda", "GPU, CUDA provider"),
+    ("trt-split", "GPU, TensorRT, three engines"),
+]
 INFERENCE_FIELDS = [
     ("ttfa_ms", "Time to first audio (ms)", ".1f"),
     ("rtf", "Real-time factor", ".3f"),
@@ -382,6 +388,22 @@ def build_table(results: Path) -> str:
         ]
         status = _validity(results, provider, cache)
         out.append(f"| {label} | {' | '.join(cells)} | {status} | `results/{file}` |")
+    out.append("")
+    locked, locked_cache = results / "locked", {}
+    title = "Kokoro-82M, `long` text, clocks locked"
+    out.append(f"| {title} | {header} | Output check | Results file |")
+    out.append("|---" * (len(INFERENCE_FIELDS) + 3) + "|")
+    for provider, label in LOCKED_PROVIDERS:
+        file = f"inference-{provider}.json"
+        status = _validity(locked, provider, locked_cache)
+        shown = status == "reference" or status.startswith("VALID")  # rule C before any number
+        cells = [
+            lookup(locked, Cell(file, _m(text="long"), field, fmt), locked_cache)
+            if shown
+            else MISSING
+            for field, _, fmt in INFERENCE_FIELDS
+        ]
+        out.append(f"| {label} | {' | '.join(cells)} | {status} | `results/locked/{file}` |")
     return "\n".join(out) + "\n"
 
 
