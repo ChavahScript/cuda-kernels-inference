@@ -1,0 +1,139 @@
+"""TESTING T8.7 and T8.8: the `trt-split` provider of SPEC 9 (amendment of 2026-12-07).
+
+T8.7 runs anywhere, CI included: the graph cut, the bisection and the session settings, on
+hand-made inputs. T8.8 needs the GPU host's model files, `onnx` and `onnxruntime` (the
+`inference` group); it skips only when those packages cannot be imported, and with them installed
+a missing model fails.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+split = pytest.importorskip("inference.split")
+trt_probe = pytest.importorskip("inference.trt_probe")
+
+
+def _node(inputs, outputs):
+    return SimpleNamespace(input=list(inputs), output=list(outputs))
+
+
+# --- T8.7: pure parts -------------------------------------------------------------------------
+
+
+def test_frontier_of_a_prefix():
+    """Tensors of nodes[:n] that a later node or the graph output reads, in order, no repeats."""
+    nodes = [
+        _node(["x"], ["a"]),  # 0
+        _node(["a"], ["b", "unused"]),  # 1
+        _node(["a", "b"], ["c"]),  # 2
+        _node(["c", "a"], ["d"]),  # 3
+        _node(["d"], ["y"]),  # 4
+    ]
+    assert split.frontier(nodes, 1, ["y"]) == ["a"]
+    assert split.frontier(nodes, 2, ["y"]) == ["a", "b"]
+    assert split.frontier(nodes, 3, ["y"]) == ["a", "c"]
+    assert split.frontier(nodes, 4, ["y"]) == ["d"]
+    assert split.frontier(nodes, 5, ["y"]) == ["y"]
+    # A graph output produced early stays an output even if no later node reads it.
+    assert split.frontier(nodes, 2, ["y", "b"]) == ["a", "b"]
+
+
+@pytest.mark.parametrize("first_bad", [2, 3, 17, 99, 100])
+def test_first_failure_bisection(first_bad):
+    calls = []
+
+    def fails(n):
+        calls.append(n)
+        return n >= first_bad
+
+    last_ok, first_fail = trt_probe.first_failure(1, 100, fails)
+    assert (last_ok, first_fail) == (first_bad - 1, first_bad)
+    assert len(calls) <= math.ceil(math.log2(100 - 1))
+    assert all(1 < n < 100 for n in calls)  # the two ends are given, never rebuilt
+
+
+def test_pieces_chain_to_the_waveform():
+    available = {"input_ids", "style", "speed"}
+    names = []
+    for name, inputs, outputs in split.PIECES:
+        names.append(name)
+        assert set(inputs) <= available, name
+        available |= set(outputs)
+    assert names == ["encoder", "align", "decoder"]
+    assert split.PIECES[-1][2] == ("waveform",)
+    # The cut tensors of SPEC 9 (amendment of 2026-12-07), by their names in the graph.
+    assert split.CUTS == {
+        "durations": "/encoder/Cast_output_0",
+        "d_t": "/encoder/Transpose_output_0",
+        "t_en": "/encoder/text_encoder/Transpose_2_output_0",
+        "en": "/encoder/MatMul_output_0",
+        "asr": "/encoder/MatMul_1_output_0",
+    }
+
+
+def test_trt_split_session_settings():
+    cache = Path("/tmp/cache")
+    assert split.session_config() == {"session.disable_cpu_ep_fallback": "1"}
+    opts = {piece: split.provider_options(piece, cache) for piece, _, _ in split.PIECES}
+    for options in opts.values():
+        assert options["device_id"] == 0
+        assert options["trt_engine_cache_enable"] is True
+        assert options["trt_engine_cache_path"] == str(cache)
+        assert options["trt_op_types_to_exclude"] == ""
+    enc, align, dec = opts["encoder"], opts["align"], opts["decoder"]
+    assert enc["trt_profile_min_shapes"] == "input_ids:1x3"
+    assert enc["trt_profile_opt_shapes"] == "input_ids:1x64"
+    assert enc["trt_profile_max_shapes"] == "input_ids:1x512"
+    assert align["trt_profile_min_shapes"] == "durations:1x3,d_t:1x640x3,t_en:1x512x3"
+    assert align["trt_profile_opt_shapes"] == "durations:1x64,d_t:1x640x64,t_en:1x512x64"
+    assert align["trt_profile_max_shapes"] == "durations:1x512,d_t:1x640x512,t_en:1x512x512"
+    assert dec["trt_profile_min_shapes"] == "en:1x640x1,asr:1x512x1"
+    assert dec["trt_profile_opt_shapes"] == "en:1x640x128,asr:1x512x128"
+    assert dec["trt_profile_max_shapes"] == "en:1x640x2048,asr:1x512x2048"
+    providers = split.provider_lists(cache)
+    assert list(providers) == ["encoder", "align", "decoder"]
+    for piece, plist in providers.items():
+        assert plist == [("TensorrtExecutionProvider", opts[piece])]
+
+
+def test_trt_split_is_a_provider_of_run():
+    model = pytest.importorskip("inference.model")
+    assert "trt-split" in model.PROVIDERS
+    assert model.FIRST_PROVIDER["trt-split"] == "TensorrtExecutionProvider"
+
+
+# --- T8.8: the cut changes no arithmetic (GPU host) -------------------------------------------
+
+
+def test_pieces_equal_the_whole_graph_on_cpu(tmp_path):
+    """T8.8: pieces in sequence, CPU provider, optimisation off == the whole graph, bitwise."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("onnx")
+    ort = pytest.importorskip("onnxruntime")
+    from inference import model, run
+
+    model.verify_files()  # a missing or changed model fails here, it does not skip
+    whole_path = model.MODEL_DIR / "onnx" / "model.onnx"
+    paths = split.write_pieces(whole_path, tmp_path)
+    assert list(paths) == ["encoder", "align", "decoder"]
+
+    def session(path):
+        opts = model.session_options()
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+        cpu = ["CPUExecutionProvider"]
+        return ort.InferenceSession(str(path), sess_options=opts, providers=cpu)
+
+    whole = session(whole_path)
+    pieces = split.SplitSession({name: session(path) for name, path in paths.items()})
+    prepared = run.prepare(model.load_texts(), model.load_vocab(), model.load_voice())
+    for item in prepared:
+        feed = item["feeds"][0]
+        expected = whole.run(None, feed)[0]
+        got = pieces.run(None, feed)[0]
+        assert got.shape == expected.shape, item["id"]
+        assert np.array_equal(got, expected), item["id"]

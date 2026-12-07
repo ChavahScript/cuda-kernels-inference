@@ -111,6 +111,8 @@ The summary lines go to `results/sanitizer.txt`.
 | T8.4 | providers really used | `session.get_providers()` of the `cuda` run lists `CUDAExecutionProvider` first; recorded |
 | T8.5 (py, CPU) | metric formulas | `inference/metrics.py`: RTF, audio s per wall s, $/audio hour (`0.8048 / x`), sentence split, tokenisation padding, on hand-made inputs with values worked out in the test |
 | T8.6 | tokens identical across providers | the run files store a SHA-256 of each text's token ids; `check.py` compares them |
+| T8.7 (py, CPU, CI) | pure parts of `inference/split.py` and `inference/trt_probe.py` (SPEC 9, amendment of 2026-12-07): the frontier of a node prefix and the bisection on hand-made inputs; the three pieces chain (each input is a graph input or an earlier piece's output, the last output is `waveform`); the `trt-split` session settings (TensorRT only, CPU fallback off, `trt_op_types_to_exclude` empty, the profiles of SPEC 9) | values worked out in the test |
+| T8.8 (py, GPU host: model, `onnx`, `onnxruntime`) | the three pieces written by `inference/split.py`, run in sequence on the CPU provider with graph optimisation off, against the whole graph with graph optimisation off, on the first sentence of each text | bitwise equal waveforms |
 
 A provider whose T8.2/T8.3 fails is marked **not valid** in README, with its numbers kept in the results file.
 
