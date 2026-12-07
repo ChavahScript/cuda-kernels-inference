@@ -16,7 +16,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-RESULTS = ROOT / "results" / "locked"
+RESULTS = ROOT / "results"
+# T13.7: the run of 2026-12-07 (compute_75 build) and the parts of the sm_89 build (SPEC 12,
+# amendment of 2026-12-07), timed on the same engines; the build record is in results/locked/.
+RUNS = ["locked", "locked-sm89"]
 QUARTILE_KEYS = ("p10_ms", "p25_ms", "median_ms", "p75_ms", "p90_ms")
 
 
@@ -234,8 +237,8 @@ def test_attention_engine():
 # --- T13.7: the committed results -------------------------------------------------------------
 
 
-def _load(name: str) -> dict:
-    path = RESULTS / name
+def _load(name: str, directory: str = "locked") -> dict:
+    path = RESULTS / directory / name
     assert path.is_file(), f"{path} is missing"
     return json.loads(path.read_text())
 
@@ -258,13 +261,19 @@ def test_build_record():
         assert {t["dtype"] for t in engine["inputs"] + engine["outputs"]} == {"HALF"}
 
 
-def test_run_file():
-    """T13.7: rows, the block verdict, the kernels of the TensorRT rows, clocks and counters."""
+@pytest.mark.parametrize("directory", RUNS)
+def test_run_file(directory):
+    """T13.7: rows, the block verdict, the kernels of the TensorRT rows, clocks and counters, and
+    the engines of the build record."""
     tb = _bench()
-    run = _load("trt-block.json")
+    run = _load("trt-block.json", directory)
     assert run["status"] == "ok"
-    locked_sm = _load("gpu-trace.json")["sm_mhz_busy"]["max"]
+    locked_sm = _load("gpu-trace.json", directory)["sm_mhz_busy"]["max"]
     meta = run["meta"]
+    build = _load("trt-block-build.json")
+    for name in ("block", "attention"):
+        engine = build["engines"][name]["engine_sha256"]
+        assert meta["engines"][name]["engine_sha256"] == engine, f"{name}: another engine"
     for key in ("clocks_before", "clocks_after", "clock_events_before", "clock_events_after"):
         assert meta.get(key) and "[X]" not in meta[key], f"meta.{key} = {meta.get(key)!r}"
     for key in ("clocks_before", "clocks_after"):
@@ -286,10 +295,19 @@ def test_run_file():
     assert len(block_trt) == 1 and block_trt[0]["checked"] is verdict["valid"]
 
 
-def test_trace():
+def test_sm89_build_record_is_the_copy():
+    """SPEC 12 (amendment of 2026-12-07): the engines were not built again; `run` read a copy of
+    the build record of 2026-12-07."""
+    copy = RESULTS / "locked-sm89" / "trt-block-build.json"
+    assert copy.is_file(), f"{copy} is missing"
+    assert copy.read_bytes() == (RESULTS / "locked" / "trt-block-build.json").read_bytes()
+
+
+@pytest.mark.parametrize("directory", RUNS)
+def test_trace(directory):
     """T13.7 (T7.7): the trace around the run, no throttled sample, at the locked clocks."""
-    locked_sm = _load("gpu-trace.json")["sm_mhz_busy"]["max"]
-    s = _load("gpu-trace-trt-block.json")
+    locked_sm = _load("gpu-trace.json", directory)["sm_mhz_busy"]["max"]
+    s = _load("gpu-trace-trt-block.json", directory)
     assert s["throttled_samples"] == 0
     assert s["sm_mhz_busy"]["samples"] > 0
     assert s["sm_mhz_busy"]["min"] == s["sm_mhz_busy"]["max"] == locked_sm

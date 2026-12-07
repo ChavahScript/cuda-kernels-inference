@@ -1,4 +1,4 @@
-"""TESTING T7.4 and T7.7: what the kernel results files of the 2026-12-06 runs record.
+"""TESTING T7.4, T7.7 and T7.8: what the kernel results files of the clock-lock runs record.
 
 `results/unlocked/` and `results/locked/` (SPEC 6, amendment of 2026-12-06) are read as committed.
 T7.4: clocks, temperature, power and the clock-event counters before and after every run.
@@ -6,6 +6,8 @@ T7.7: quartiles in every row, in order; in the locked run the trace of the whole
 throttled sample and one SM clock while busy, and every benchmark started and ended at that clock
 (steps 3 and 4 of the amendment, as corrected: the clock-event counters are not a measure of
 throttling below a locked clock).
+T7.8: the same for the runs of the sm_89 build (SPEC 12, amendment of 2026-12-07) in
+`results/unlocked-sm89/` and `results/locked-sm89/`, locked at the clock of `results/locked/`.
 """
 
 from __future__ import annotations
@@ -28,6 +30,10 @@ KERNEL_FILES = [
 RUNS = ["unlocked", "locked"]
 # SPEC 14: the long-row softmax and PyTorch's softmax, timed with locked clocks only (2026-12-07).
 LONG_SOFTMAX_FILES = ["softmax-long", "softmax-long-torch"]
+# SPEC 12 (amendment of 2026-12-07): the runs of the sm_89 build. scripts/bench_all.sh writes the
+# kernel files and, since 2026-12-07, the SPEC 14 files into both directories.
+SM89_RUNS = ["unlocked-sm89", "locked-sm89"]
+SM89_FILES = KERNEL_FILES + LONG_SOFTMAX_FILES
 QUARTILE_KEYS = ("p10_ms", "p25_ms", "median_ms", "p75_ms", "p90_ms")
 
 
@@ -112,3 +118,46 @@ def test_long_softmax_benchmarks_start_and_end_at_the_locked_clock(name):
     meta = _load("locked", f"{name}.json")["meta"]
     for key in ("clocks_before", "clocks_after"):
         assert _sm_and_mem_mhz(meta[key]) == (locked_sm, 6251), f"{name}: {key} = {meta[key]}"
+
+
+@pytest.mark.parametrize("run", SM89_RUNS)
+@pytest.mark.parametrize("name", SM89_FILES)
+def test_sm89_meta_and_quartiles(run, name):
+    """T7.8: clocks and clock-event counters before and after, quartiles in order in every row."""
+    data = _load(run, f"{name}.json")
+    for key in ("clocks_before", "clocks_after", "clock_events_before", "clock_events_after"):
+        value = data["meta"].get(key)
+        assert value and "[X]" not in value, f"{run}/{name}: meta.{key} = {value!r}"
+    assert data["rows"]
+    for row in data["rows"]:
+        values = [row[key] for key in QUARTILE_KEYS]
+        assert values == sorted(values), f"{run}/{name}: {row}"
+
+
+@pytest.mark.parametrize("trace", ["gpu-trace.json", "gpu-trace-trt-block.json"])
+def test_sm89_locked_traces_at_the_clock_of_the_locked_run(trace):
+    """T7.8: the traces of the locked sm_89 runs (bench_all.sh and the block's parts) have no
+    throttled sample and every busy sample at the SM clock of results/locked/."""
+    before_sm = _load("locked", "gpu-trace.json")["sm_mhz_busy"]["max"]
+    s = _load("locked-sm89", trace)
+    assert s["throttled_samples"] == 0
+    assert s["sm_mhz_busy"]["samples"] > 0
+    assert s["sm_mhz_busy"]["min"] == s["sm_mhz_busy"]["max"] == before_sm
+    assert s["mem_mhz"] == {"min": 6251, "max": 6251}
+
+
+@pytest.mark.parametrize("name", [*SM89_FILES, "trt-block"])
+def test_sm89_locked_files_start_and_end_at_the_locked_clock(name):
+    """T7.8: clocks_before and clocks_after of every locked sm_89 file read the locked clocks."""
+    before_sm = _load("locked", "gpu-trace.json")["sm_mhz_busy"]["max"]
+    meta = _load("locked-sm89", f"{name}.json")["meta"]
+    for key in ("clocks_before", "clocks_after"):
+        assert _sm_and_mem_mhz(meta[key]) == (before_sm, 6251), f"{name}: {key} = {meta[key]}"
+
+
+def test_sm89_unlocked_run_was_not_locked():
+    """T7.8: the unlocked sm_89 trace has busy samples above the locked clock: the lock was off."""
+    before_sm = _load("locked", "gpu-trace.json")["sm_mhz_busy"]["max"]
+    s = _load("unlocked-sm89", "gpu-trace.json")
+    assert s["sm_mhz_busy"]["samples"] > 0
+    assert s["sm_mhz_busy"]["max"] > before_sm

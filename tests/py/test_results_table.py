@@ -1,8 +1,11 @@
 """TESTING T9.1 and T9.2: the README table is generated from results/ and nothing else.
 
-Since 2026-12-06 (SPEC 11) the kernel rows come from results/locked/ and results/unlocked/, each
-with its spread (interquartile range of the timed calls as % of their median, SPEC 6); the
-inference rows still come from results/.
+Since 2026-12-06 (SPEC 11) the kernel rows come from a locked and an unlocked run, each with its
+spread (interquartile range of the timed calls as % of their median, SPEC 6); since the sm_89 build
+(SPEC 12, amendment of 2026-12-07) those are results/locked-sm89/ and results/unlocked-sm89/, which
+also hold the transformer-block table's run. The runs of the compute_75 build in results/locked/
+and results/unlocked/ fill none of those cells. The inference rows still come from results/, the
+locked Kokoro rows from results/locked/.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ from pathlib import Path
 import results
 
 ROOT = Path(__file__).resolve().parents[2]
+LOCKED, UNLOCKED = "locked-sm89", "unlocked-sm89"  # the runs the kernel and block tables read
 
 
 def _write(path: Path, rows: list[dict]) -> None:
@@ -44,23 +48,23 @@ def test_value_is_read_from_matching_row(tmp_path):
         {"kernel": "copy_kernel", "shape": "256MiB", "gbps": 1.0},
         {"kernel": "copy_kernel", "shape": "1GiB", "gbps": 123.456},
     ]
-    _write(tmp_path / "locked" / "bandwidth.json", rows)
+    _write(tmp_path / LOCKED / "bandwidth.json", rows)
     table = results.build_table(tmp_path)
     assert "| Copy kernel, float4, 1 GiB | 123.5 GB/s |" in table
 
 
 def test_locked_and_unlocked_columns_with_spread(tmp_path):
-    """SPEC 11: value, relative and IQR from results/locked/, then the same from unlocked/."""
+    """SPEC 11: value, relative and IQR from the locked run, then the same from the unlocked."""
     locked = {"kernel": "copy_kernel", "shape": "1GiB", "gbps": 200.04}
     locked |= {"median_ms": 10.0, "p25_ms": 9.9, "p75_ms": 10.1}  # IQR 0.2 / 10 = 2 %
     unlocked = {"kernel": "copy_kernel", "shape": "1GiB", "gbps": 230.0}
     unlocked |= {"median_ms": 8.0, "p25_ms": 7.0, "p75_ms": 9.0}  # IQR 2 / 8 = 25 %
-    _write(tmp_path / "locked" / "bandwidth.json", [locked])
-    _write(tmp_path / "unlocked" / "bandwidth.json", [unlocked])
+    _write(tmp_path / LOCKED / "bandwidth.json", [locked])
+    _write(tmp_path / UNLOCKED / "bandwidth.json", [unlocked])
     gemm = {"kernel": "gemm", "version": "v4_tensor_core", "shape": "4096x4096x4096"}
     gemm |= {"tflops": 28.2149, "pct_cublas": 63.59, "median_ms": 4.0, "p25_ms": 3.99}
     gemm |= {"p75_ms": 4.01}  # IQR 0.02 / 4 = 0.5 %
-    _write(tmp_path / "locked" / "gemm.json", [gemm])
+    _write(tmp_path / LOCKED / "gemm.json", [gemm])
     table = results.build_table(tmp_path)
     assert (
         "| Copy kernel, float4, 1 GiB | 200.0 GB/s |  | 2.00 % | 230.0 GB/s |  | 25.00 % "
@@ -82,11 +86,27 @@ def test_kernel_rows_do_not_fall_back_to_the_first_run(tmp_path):
     )
 
 
+def test_kernel_and_block_rows_do_not_read_the_compute_75_runs(tmp_path):
+    """SPEC 11, 12 (amendment of 2026-12-07): results/locked/ and results/unlocked/ hold the runs of
+    the compute_75 build and fill no kernel or block cell; the sm_89 runs are read instead."""
+    row = {"kernel": "copy_kernel", "shape": "1GiB", "gbps": 228.3}
+    row |= {"median_ms": 9.4, "p25_ms": 9.39, "p75_ms": 9.41}
+    _write(tmp_path / "locked" / "bandwidth.json", [row])
+    _write(tmp_path / "unlocked" / "bandwidth.json", [row])
+    _write(tmp_path / "locked" / "trt-block.json", [_block_row("block", "torch_eager", 11.0)])
+    table = results.build_table(tmp_path)
+    assert (
+        "| Copy kernel, float4, 1 GiB | [X] GB/s |  | [X] % | [X] GB/s |  | [X] % "
+        "| `bandwidth.json` |" in table
+    )
+    assert "| Block, PyTorch eager | [X] | [X] | [X] % of PyTorch eager | [X] % | [X] |" in table
+
+
 def test_spread_needs_quartiles(tmp_path):
     """SPEC 6: without p25 and p75 (files before 2026-12-06) the spread is [X]."""
     row = {"kernel": "copy_kernel", "shape": "1GiB", "gbps": 230.8, "median_ms": 9.3}
     row |= {"p10_ms": 9.2, "p90_ms": 9.4}
-    _write(tmp_path / "locked" / "bandwidth.json", [row])
+    _write(tmp_path / LOCKED / "bandwidth.json", [row])
     table = results.build_table(tmp_path)
     assert "| Copy kernel, float4, 1 GiB | 230.8 GB/s |  | [X] % |" in table
 
@@ -100,8 +120,8 @@ def test_long_row_softmax_lines(tmp_path):
     torch_row = {"kernel": "softmax", "version": "torch_softmax", "dtype": "f16"}
     torch_row |= {"shape": "64x1048576", "gbps": 150.0, "pct_copy": 65.7}
     torch_row |= {"median_ms": 1.0, "p25_ms": 0.99, "p75_ms": 1.01}
-    _write(tmp_path / "locked" / "softmax-long.json", [one_block, split])
-    _write(tmp_path / "locked" / "softmax-long-torch.json", [torch_row])
+    _write(tmp_path / LOCKED / "softmax-long.json", [one_block, split])
+    _write(tmp_path / LOCKED / "softmax-long-torch.json", [torch_row])
     table = results.build_table(tmp_path)
     assert (
         "| Softmax fp32, 64 x 1048576, rows split across blocks | 220.0 GB/s | 96.4 % of copy "
@@ -128,8 +148,8 @@ def test_unchecked_row_is_not_shown(tmp_path):
         "p75_ms": 3.1,
         "checked": False,
     }
-    _write(tmp_path / "locked" / "gemm.json", [row])
-    _write(tmp_path / "unlocked" / "gemm.json", [row])
+    _write(tmp_path / LOCKED / "gemm.json", [row])
+    _write(tmp_path / UNLOCKED / "gemm.json", [row])
     table = results.build_table(tmp_path)
     assert (
         "| GEMM cuBLAS, 4096^3, fp16 in, fp32 out | [X] TFLOP/s | [X] % of cuBLAS | [X] % "
@@ -165,7 +185,7 @@ def _block_row(part: str, version: str, median: float, checked: bool = True, **e
 
 
 def test_block_table_from_the_locked_run(tmp_path):
-    """SPEC 11, 15: the transformer-block table reads results/locked/trt-block.json: median,
+    """SPEC 11, 15: the transformer-block table reads results/locked-sm89/trt-block.json: median,
     TFLOP/s, % of the part's PyTorch reference, IQR and the output check of each row."""
     rows = [
         _block_row("block", "trt", 10.0, checked=False, tflops=41.2, pct_torch=110.0),
@@ -173,7 +193,7 @@ def test_block_table_from_the_locked_run(tmp_path):
         _block_row("attention", "ck_fused", 22.4816, tflops=3.0567, pct_torch=8.32),
         _block_row("ln1", "ck_layernorm", 0.1576, pct_torch=68.2),
     ]
-    _write(tmp_path / "locked" / "trt-block.json", rows)
+    _write(tmp_path / LOCKED / "trt-block.json", rows)
     table = results.build_table(tmp_path)
     assert (
         "| Transformer block, fp16, clocks locked | Median (ms) | TFLOP/s | Relative | IQR "
@@ -205,9 +225,10 @@ def test_block_table_from_the_locked_run(tmp_path):
 
 
 def test_block_table_reads_only_the_locked_run(tmp_path):
-    """SPEC 11: the block rows come from results/locked/ only, never from another directory."""
+    """SPEC 11: the block rows come from results/locked-sm89/ only, never from another directory."""
     row = _block_row("block", "torch_eager", 11.0, tflops=37.5, pct_torch=100.0)
-    _write(tmp_path / "unlocked" / "trt-block.json", [row])
+    for directory in ("locked", "unlocked", UNLOCKED):
+        _write(tmp_path / directory / "trt-block.json", [row])
     _write(tmp_path / "trt-block.json", [row])
     table = results.build_table(tmp_path)
     assert "| Block, PyTorch eager | [X] | [X] | [X] % of PyTorch eager | [X] % | [X] |" in table
