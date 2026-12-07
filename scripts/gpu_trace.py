@@ -1,7 +1,7 @@
 """Summarise a GPU trace and choose the locked graphics clock (SPEC 6, amendment of 2026-12-06).
 
     python3 scripts/gpu_trace.py summary results/locked/gpu-trace.csv \
-        --out results/locked/gpu-trace.json
+        --out results/locked/gpu-trace.json      (several CSVs: parts of one run, in order)
     python3 scripts/gpu_trace.py choose --supported results/locked/supported-clocks.txt \
         --summary results/unlocked/gpu-trace.json
 
@@ -84,16 +84,21 @@ def _spread(values: list[float]) -> dict:
     return {"min": min(values), "median": statistics.median(values), "max": max(values)}
 
 
-def summarize(samples: list[dict]) -> dict:
-    """What SPEC 6 needs from a trace: clocks, power, heat, throttling and counter growth."""
-    if not samples:
+def summarize(*parts: list[dict]) -> dict:
+    """What SPEC 6 needs from a run: clocks, power, heat, throttling and counter growth.
+
+    A run continued after a stop is traced in several parts; durations and counter growth are
+    summed within each part, so the time between parts (no benchmark running) is not counted.
+    """
+    if not parts or any(not part for part in parts):
         raise ValueError("the trace has no samples")
-    first, last = samples[0], samples[-1]
+    samples = [s for part in parts for s in part]
     busy = [s["sm_mhz"] for s in samples if s["utilization_pct"] >= BUSY_PCT]
     capped = [s["sm_mhz"] for s in samples if s["reasons"] & POWER_CAP]
     return {
+        "parts": len(parts),
         "samples": len(samples),
-        "seconds": round(last["t_s"] - first["t_s"], 3),
+        "seconds": round(sum(part[-1]["t_s"] - part[0]["t_s"] for part in parts), 3),
         "sm_mhz": _spread([s["sm_mhz"] for s in samples]),
         "sm_mhz_busy": {"samples": len(busy), **(_spread(busy) if busy else {})},
         "busy_threshold_pct": BUSY_PCT,
@@ -107,7 +112,8 @@ def summarize(samples: list[dict]) -> dict:
         "throttled_samples": sum(1 for s in samples if s["reasons"] & THROTTLE),
         "sm_mhz_median_power_capped": statistics.median(capped) if capped else None,
         "counter_growth_s": {
-            name: (last[f"{name}_us"] - first[f"{name}_us"]) / 1e6 for name in COUNTERS
+            name: sum(part[-1][f"{name}_us"] - part[0][f"{name}_us"] for part in parts) / 1e6
+            for name in COUNTERS
         },
     }
 
@@ -145,8 +151,8 @@ def choose_clock(graphics: list[int], s_mhz: float, margin: float) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    summary = sub.add_parser("summary", help="summarise a trace CSV into JSON")
-    summary.add_argument("trace", type=Path)
+    summary = sub.add_parser("summary", help="summarise a run's trace CSVs into JSON")
+    summary.add_argument("trace", type=Path, nargs="+", help="one CSV, or the parts of one run")
     summary.add_argument("--out", type=Path, required=True)
     choose = sub.add_parser("choose", help="the graphics clock to lock (SPEC 6, steps 2 and 3)")
     choose.add_argument("--supported", type=Path, required=True)
@@ -158,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     if args.cmd == "summary":
-        result = summarize(parse(args.trace.read_text()))
+        result = summarize(*(parse(path.read_text()) for path in args.trace))
         args.out.write_text(json.dumps(result, indent=2) + "\n")
         print(f"wrote {args.out} ({result['samples']} samples)")
         return 0

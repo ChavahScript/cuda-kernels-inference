@@ -97,6 +97,22 @@ def test_summary_of_a_locked_trace():
     assert s["counter_growth_s"]["sw_power_cap"] == 0.0
 
 
+def test_summary_of_a_run_recorded_in_two_parts():
+    """A run continued after a stop: parts 1 s and 0.5 s long, counters summed within each part.
+
+    Part 1 = UNLOCKED[:3] (no counter growth), part 2 = UNLOCKED[3:] (0.5 s of power cap); the
+    jump of 0.4 s between the parts happened while no benchmark ran and is not counted.
+    """
+    part1 = gpu_trace.parse(_csv(UNLOCKED[:3]))
+    part2 = gpu_trace.parse(_csv(UNLOCKED[3:]))
+    s = gpu_trace.summarize(part1, part2)
+    assert s["parts"] == 2 and s["samples"] == 5
+    assert s["seconds"] == pytest.approx(1.0 + 0.5)
+    assert s["counter_growth_s"]["sw_power_cap"] == pytest.approx(0.5)
+    assert s["sm_mhz"] == {"min": 1590, "median": 1980, "max": 2040}
+    assert s["sm_mhz_median_power_capped"] == 1605.0
+
+
 def test_a_trace_without_samples_is_an_error():
     with pytest.raises(ValueError):
         gpu_trace.summarize(gpu_trace.parse(HEADER + "\n"))
