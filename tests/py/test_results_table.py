@@ -135,6 +135,43 @@ def test_long_row_softmax_lines(tmp_path):
     assert "| Softmax fp32, 64 x 1048576, PyTorch | [X] GB/s |" in table
 
 
+def test_row_that_fails_t72_is_not_shown(tmp_path):
+    """TESTING T7.2: a memory-bound row above 105 % of the bandwidth of its own kind of traffic is
+    not published (softmax and LayerNorm: % of copy; the reduction: % of the read kernel, so its %
+    of copy may exceed 105). A row marked output_fits_l2 (SPEC 7) is exempt; 105 % itself passes."""
+    split = {"kernel": "softmax", "version": "split_rows", "dtype": "f32", "shape": "64x1048576"}
+    split |= {"gbps": 244.0, "pct_copy": 105.81, "median_ms": 2.2, "p25_ms": 2.19, "p75_ms": 2.21}
+    at_limit = split | {"dtype": "f16", "gbps": 241.0, "pct_copy": 105.0}
+    torch_row = split | {"version": "torch_softmax", "gbps": 120.9, "pct_copy": 52.5}
+    _write(tmp_path / UNLOCKED / "softmax-long.json", [split, at_limit])
+    _write(tmp_path / UNLOCKED / "softmax-long-torch.json", [torch_row])
+    reduction = {"kernel": "reduce_sum", "dtype": "f32", "shape": "268435456", "gbps": 250.5}
+    reduction |= {"pct_copy": 108.64, "pct_read": 99.36}
+    _write(tmp_path / UNLOCKED / "reduction.json", [reduction])
+    _write(tmp_path / LOCKED / "reduction.json", [reduction | {"pct_read": 105.2}])
+    fits = {"kernel": "layernorm", "dtype": "f32", "shape": "8192x4096", "gbps": 258.0}
+    fits |= {"pct_copy": 112.0, "output_fits_l2": True}
+    _write(tmp_path / LOCKED / "layernorm.json", [fits])
+    table = results.build_table(tmp_path)
+    assert (
+        "| Softmax fp32, 64 x 1048576, rows split across blocks | [X] GB/s | [X] % of copy | [X] % "
+        "| [X] GB/s | [X] % of copy | [X] % | `softmax-long.json` |" in table
+    )
+    assert (
+        "| Softmax fp16, 64 x 1048576, rows split across blocks | [X] GB/s | [X] % of copy | "
+        "[X] % | 241.0 GB/s | 105.0 % of copy | 1.00 % |" in table
+    )
+    assert (
+        "| Softmax fp32, 64 x 1048576, PyTorch | [X] GB/s | [X] % of copy | [X] % | 120.9 GB/s "
+        "| 52.5 % of copy | 1.00 % |" in table
+    )
+    assert (
+        "| Reduction fp32, n = 2^28 | [X] GB/s | [X] % of copy | [X] % | 250.5 GB/s "
+        "| 108.6 % of copy | [X] % | `reduction.json` |" in table
+    )
+    assert "| LayerNorm fp32, 8192 x 4096 | 258.0 GB/s | 112.0 % of copy |" in table
+
+
 def test_unchecked_row_is_not_shown(tmp_path):
     """T7.3: a row with checked == false is shown as [X], value, relative and spread."""
     row = {
