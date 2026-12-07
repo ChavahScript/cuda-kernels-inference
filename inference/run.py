@@ -29,7 +29,6 @@ from inference import metrics, model, split
 EXPECTED_INPUTS = {"input_ids", "style", "speed"}
 KEPT_PASSES = 2  # waveforms of these timed passes go to inference/out/ (check.py needs two)
 SPLIT_DIR = model.ROOT / "models" / "kokoro-split"  # the pieces of `trt-split` (SPEC 9)
-SPLIT_CACHE = model.ROOT / "models" / "trt-cache-split"
 
 
 def prepare(texts: list[dict], vocab: dict[str, int], voice: np.ndarray) -> list[dict]:
@@ -64,8 +63,8 @@ def prepare(texts: list[dict], vocab: dict[str, int], voice: np.ndarray) -> list
 def create_session(provider: str, model_path: Path, trt_cache: Path, verbose: bool = False):
     import onnxruntime as ort
 
-    if provider == "trt-split":
-        return create_split_session(verbose)
+    if provider in split.ENVIRONMENT:
+        return create_split_session(provider, verbose)
     return ort.InferenceSession(
         str(model_path),
         sess_options=model.session_options(verbose),
@@ -73,11 +72,11 @@ def create_session(provider: str, model_path: Path, trt_cache: Path, verbose: bo
     )
 
 
-def create_split_session(verbose: bool = False) -> split.SplitSession:
+def create_split_session(provider: str, verbose: bool = False) -> split.SplitSession:
     """One TensorRT-only session per piece written by split.write_pieces (SPEC 9, 2026-12-07)."""
     import onnxruntime as ort
 
-    providers = split.provider_lists(SPLIT_CACHE)
+    providers = split.provider_lists(split.cache_dir(model.ROOT, provider))
     sessions = {}
     for piece, _, _ in split.PIECES:
         opts = model.session_options(verbose)
@@ -182,7 +181,10 @@ def main(argv: list[str] | None = None) -> int:
     import onnxruntime as ort
 
     result["ort_version"] = ort.__version__
-    if args.provider == "trt-split":
+    if args.provider in split.ENVIRONMENT:
+        # Before any session: TensorRT reads the environment when it builds an engine.
+        os.environ.update(split.ENVIRONMENT[args.provider])
+        result["environment"] = split.ENVIRONMENT[args.provider]
         paths = split.write_pieces(model_path, SPLIT_DIR)
         result["pieces"] = {piece: {"sha256": model.sha256_file(p)} for piece, p in paths.items()}
     failure: Exception | None = None
@@ -236,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
                             write_wav(Path(f"{stem}.wav"), samples)
             if session.get_providers() != used:
                 raise RuntimeError(f"providers changed during the run: {session.get_providers()}")
-            if args.provider == "trt-split":
+            if args.provider in split.ENVIRONMENT:
                 for piece, names in session.providers_by_piece().items():
                     result["pieces"][piece]["providers_used"] = names
             result.update(

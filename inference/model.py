@@ -18,7 +18,7 @@ MODEL_DIR = ROOT / "models" / "kokoro"
 SUMS_FILE = ROOT / "inference" / "SHA256SUMS"  # committed copy of the table in docs/DATA.md
 TEXTS_FILE = ROOT / "inference" / "texts.json"
 OUT_DIR = ROOT / "inference" / "out"
-PROVIDERS = ("cpu", "cuda", "cuda-fp32", "trt", "trt-split")
+PROVIDERS = ("cpu", "cuda", "cuda-fp32", "trt", "trt-split", "trt-split-fp32")
 # Provider name -> the execution provider that must come first in session.get_providers().
 FIRST_PROVIDER = {
     "cpu": "CPUExecutionProvider",
@@ -26,6 +26,7 @@ FIRST_PROVIDER = {
     "cuda-fp32": "CUDAExecutionProvider",
     "trt": "TensorrtExecutionProvider",
     "trt-split": "TensorrtExecutionProvider",  # every piece's session (inference/split.py)
+    "trt-split-fp32": "TensorrtExecutionProvider",
 }
 
 
@@ -101,7 +102,7 @@ def provider_list(name: str, trt_cache: Path) -> list:
             ("CUDAExecutionProvider", {"device_id": 0}),
             "CPUExecutionProvider",
         ]
-    if name == "trt-split":
+    if name.startswith("trt-split"):
         raise ValueError("trt-split has one provider list per piece: split.provider_lists")
     raise ValueError(f"unknown provider {name!r}; use one of {PROVIDERS}")
 

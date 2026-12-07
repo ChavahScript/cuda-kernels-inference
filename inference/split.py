@@ -28,6 +28,9 @@ PIECES = (
     ("align", ("durations", "d_t", "t_en"), ("en", "asr")),
     ("decoder", ("en", "asr", "style"), ("waveform",)),
 )
+# Process environment of each provider: TF32 off for `trt-split-fp32` (addendum of 2026-12-07);
+# TensorRT reads the variable when it builds an engine.
+ENVIRONMENT = {"trt-split": {}, "trt-split-fp32": {"NVIDIA_TF32_OVERRIDE": "0"}}
 # (min, opt, max) of the token count L and the frame count F: one TensorRT profile per piece.
 L_RANGE = (3, 64, 512)
 F_RANGE = (1, 128, 2048)
@@ -43,6 +46,11 @@ PROFILES = {
         "asr": [(1, 512, n) for n in F_RANGE],
     },
 }
+
+
+def cache_dir(root: Path, provider: str) -> Path:
+    """Engine cache of a provider: the environment changes the engines, so each has its own."""
+    return root / "models" / provider.replace("trt-split", "trt-cache-split")
 
 
 def frontier(nodes, n: int, final_outputs) -> list[str]:
