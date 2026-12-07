@@ -1,0 +1,125 @@
+{
+  "meta": {
+    "command": "python -m inference.run --provider trt-split --out results/locked/inference-trt-split.json",
+    "git": "45a28a7",
+    "date": "2026-12-07T06:08:30Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "Build cuda_13.5.r13.5/compiler.39125733_0",
+    "clocks_before": "810 MHz, 6251 MHz, 38.72, 20.67 W",
+    "clocks_after": "810 MHz, 6251 MHz, 41.25, 20.80 W"
+  },
+  "provider": "trt-split",
+  "ort_version": "1.32.0",
+  "pieces": {
+    "encoder": {
+      "sha256": "8e78c95130b2bff143e0c2c36faad5912f42db61086672525c85e829570cfdb3",
+      "providers_used": [
+        "TensorrtExecutionProvider",
+        "CPUExecutionProvider"
+      ]
+    },
+    "align": {
+      "sha256": "1e58e12a8d167e1c30c196da4ca7b235d82e9d4ac176988108c413b9fa1cd820",
+      "providers_used": [
+        "TensorrtExecutionProvider",
+        "CPUExecutionProvider"
+      ]
+    },
+    "decoder": {
+      "sha256": "d3e3e01f415d1afea66077c96300722b523f42cb270fc46f2f1aa84792f89b38",
+      "providers_used": [
+        "TensorrtExecutionProvider",
+        "CPUExecutionProvider"
+      ]
+    }
+  },
+  "status": "ok",
+  "providers_used": [
+    "TensorrtExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "cold_start": {
+    "session_s": 94.38188211299894,
+    "first_call_s": 0.08069681399865658
+  },
+  "node_placement": {
+    "TensorrtExecutionProvider": 3
+  },
+  "warmup_passes": 3,
+  "timed_passes": 10,
+  "rows": [
+    {
+      "text": "short",
+      "sentences": 1,
+      "tokens_sha256": "b628d80a53ee7ed3ec558c06e9a852ff3ae68323d74a4310cbcd661b00b90833",
+      "dropped_chars": 0,
+      "ttfa_ms": 56.89060700024129,
+      "ttfa_ms_min": 56.803490999300266,
+      "ttfa_ms_max": 57.038325001485646,
+      "wall_s": 0.05689126199922612,
+      "wall_s_min": 0.056804100999215734,
+      "wall_s_max": 0.05703949500093586,
+      "audio_s": 3.675,
+      "audio_s_min": 3.675,
+      "audio_s_max": 3.675,
+      "rtf": 0.015480615509993502,
+      "rtf_min": 0.015456898231079113,
+      "rtf_max": 0.015520951020662819,
+      "audio_s_per_s": 64.59691572582273,
+      "audio_s_per_s_min": 64.4290416655986,
+      "audio_s_per_s_max": 64.69603312709303,
+      "usd_per_audio_hour": 0.01245879936244277,
+      "usd_per_audio_hour_min": 0.01243971169637247,
+      "usd_per_audio_hour_max": 0.012491261381429437
+    },
+    {
+      "text": "medium",
+      "sentences": 3,
+      "tokens_sha256": "1c78f1a27ef755e3f09afebd8a6de0a69f3283952f6e842df0a95a7ff6819869",
+      "dropped_chars": 0,
+      "ttfa_ms": 53.93906649987912,
+      "ttfa_ms_min": 53.827724999791826,
+      "ttfa_ms_max": 54.037428000810905,
+      "wall_s": 0.17496308950012462,
+      "wall_s_min": 0.17487448599968047,
+      "wall_s_max": 0.17516356499982066,
+      "audio_s": 12.375,
+      "audio_s_min": 12.375,
+      "audio_s_max": 12.375,
+      "rtf": 0.014138431474757546,
+      "rtf_min": 0.014131271595933775,
+      "rtf_max": 0.014154631515137024,
+      "audio_s_per_s": 70.72920412336768,
+      "audio_s_per_s_min": 70.64825381929552,
+      "audio_s_per_s_max": 70.76504001860289,
+      "usd_per_audio_hour": 0.011378609650884872,
+      "usd_per_audio_hour_min": 0.011372847380407503,
+      "usd_per_audio_hour_max": 0.011391647443382277
+    },
+    {
+      "text": "long",
+      "sentences": 8,
+      "tokens_sha256": "8a40002827abfbac8de696ef0be6f0a85f55429ff60a0e2c36ac408f54155163",
+      "dropped_chars": 0,
+      "ttfa_ms": 53.89652099984232,
+      "ttfa_ms_min": 53.81978299919865,
+      "ttfa_ms_max": 54.00956099947507,
+      "wall_s": 0.5150090324996199,
+      "wall_s_min": 0.514711867999722,
+      "wall_s_max": 0.5153191190001962,
+      "audio_s": 34.975,
+      "audio_s_min": 34.975,
+      "audio_s_max": 34.975,
+      "rtf": 0.014725061686908361,
+      "rtf_min": 0.014716565203708992,
+      "rtf_max": 0.014733927634029913,
+      "audio_s_per_s": 67.9114302719986,
+      "audio_s_per_s_min": 67.87056546214946,
+      "audio_s_per_s_max": 67.95063835601881,
+      "usd_per_audio_hour": 0.011850729645623847,
+      "usd_per_audio_hour_min": 0.011843891675944995,
+      "usd_per_audio_hour_max": 0.011857864959867272
+    }
+  ]
+}

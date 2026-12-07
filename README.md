@@ -82,9 +82,10 @@ One NVIDIA L4 (24 GB), CUDA 13. Kernel rows: graphics clock locked at 810 MHz an
 
 | Kokoro-82M, `long` text, clocks locked | Time to first audio (ms) | Real-time factor | Audio s per wall s | $ per audio hour | Output check | Results file |
 |---|---|---|---|---|---|---|
-| CPU, 4 vCPUs | [X] | [X] | [X] | [X] | reference | `results/locked/inference-cpu.json` |
-| GPU, CUDA provider | [X] | [X] | [X] | [X] | [X] | `results/locked/inference-cuda.json` |
-| GPU, TensorRT, three engines | [X] | [X] | [X] | [X] | [X] | `results/locked/inference-trt-split.json` |
+| CPU, 4 vCPUs | 1420.1 | 0.380 | 2.63 | 0.3058 | reference | `results/locked/inference-cpu.json` |
+| GPU, CUDA provider | 160.5 | 0.038 | 26.06 | 0.0309 | VALID (rule C) | `results/locked/inference-cuda.json` |
+| GPU, TensorRT, three engines | [X] | [X] | [X] | [X] | NOT VALID (rule C) | `results/locked/inference-trt-split.json` |
+| GPU, TensorRT, three engines, TF32 off | [X] | [X] | [X] | [X] | [X] | `results/locked/inference-trt-split-fp32.json` |
 <!-- results:end -->
 
 **Clocks.** The L4 boosts to 2040 MHz under a 72 W power limit (`results/locked/clock-lock.txt`). Unlocked, the power cap was active in 220 of the 304 half-second samples of the kernel run, and the SM clock fell as low as 840 MHz under load (`results/unlocked/gpu-trace.json`). The lock level came from a rule written down before any locked number was seen ([SPEC 6, amendment of 2026-12-06](docs/SPEC.md#amendment-of-2026-12-06-locked-clocks)). Start 5 % below the median power-capped clock of the unlocked run, which gives 1545 MHz, and step down about 5 % at a time until a probe of the two heaviest benchmarks (GEMM and PyTorch attention) has no sample with a throttle reason. Every level from 1545 down to 855 MHz failed, with between 40 and 1 flagged samples; 810 MHz passed with 0 of 266 (`results/locked/probe-*/gpu-trace.json`). The reason is cuBLAS: at 4096³ it ran at 46.1 to 48.5 TFLOP/s at every lock from 1545 down to 915 MHz (`results/locked/probe-*/gemm.json`), because the power limit, not the clock, set its speed there. The locked run held 810 MHz in all 488 samples, at most 67.82 W and 57.72 °C (`results/locked/gpu-trace.json`). What the lock buys: the IQR of cuBLAS falls from 11.81 % to 0.07 %, and that of non-causal PyTorch SDPA from 26.19 % to 0.12 %; the memory-bound rows were already steady (0.18 to 0.72 % either way). What it costs: GEMM v1 to v3 and both attention kernels of this repository run at 42.1 to 53.6 % of their unlocked speed, GEMM v4 and PyTorch SDPA at 66.2 to 68.7 %, cuBLAS at 91.5 %; fp16 softmax and LayerNorm fall to 88.6 % and 89.2 % of copy; and GEMM v4 reaches 63.6 % of cuBLAS at equal clocks, against 84.9 % unlocked, where the power limit holds cuBLAS back more than v4.
