@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import gpu_trace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -134,16 +135,21 @@ def test_sm89_meta_and_quartiles(run, name):
         assert values == sorted(values), f"{run}/{name}: {row}"
 
 
-@pytest.mark.parametrize("trace", ["gpu-trace.json", "gpu-trace-trt-block.json"])
+@pytest.mark.parametrize("trace", ["gpu-trace", "gpu-trace-trt-block"])
 def test_sm89_locked_traces_at_the_clock_of_the_locked_run(trace):
-    """T7.8: the traces of the locked sm_89 runs (bench_all.sh and the block's parts) have no
-    throttled sample and every busy sample at the SM clock of results/locked/."""
+    """T7.8 (SPEC 12, amendment of 2026-12-07, step 4): the traces of the locked sm_89 runs
+    (bench_all.sh and the block's parts) have no throttled sample, and every busy sample is at the
+    SM clock of results/locked/ and at memory 6251 MHz. Idle samples are not held to the lock: the
+    first sample of the bench_all trace, half a second after the lock command and before the first
+    benchmark, still shows the idle clocks (LOG)."""
     before_sm = _load("locked", "gpu-trace.json")["sm_mhz_busy"]["max"]
-    s = _load("locked-sm89", trace)
+    s = _load("locked-sm89", f"{trace}.json")
     assert s["throttled_samples"] == 0
     assert s["sm_mhz_busy"]["samples"] > 0
     assert s["sm_mhz_busy"]["min"] == s["sm_mhz_busy"]["max"] == before_sm
-    assert s["mem_mhz"] == {"min": 6251, "max": 6251}
+    samples = gpu_trace.parse(ROOT.joinpath("results", "locked-sm89", f"{trace}.csv").read_text())
+    busy = [x for x in samples if x["utilization_pct"] >= gpu_trace.BUSY_PCT]
+    assert busy and all(x["mem_mhz"] == 6251 for x in busy)
 
 
 @pytest.mark.parametrize("name", [*SM89_FILES, "trt-block"])
