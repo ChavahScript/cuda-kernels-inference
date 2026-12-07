@@ -1,0 +1,695 @@
+{
+  "meta": {
+    "command": "python bench/trt_block.py build --out results/locked/trt-block-build.json",
+    "git": "23bb8ab",
+    "date": "2026-12-07T05:27:57Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "torch 2.11.0+cu128, CUDA 12.8",
+    "tensorrt": "10.16.1.11",
+    "torch": "2.11.0+cu128",
+    "onnx": "1.23.2",
+    "onnxscript": "0.7.2",
+    "python": "3.12.3",
+    "clocks_before": "810 MHz, 6251 MHz, 37.22, 20.61 W",
+    "clocks_after": "810 MHz, 6251 MHz, 38.06, 20.65 W"
+  },
+  "status": "ok",
+  "engines": {
+    "block": {
+      "status": "ok",
+      "tensorrt": "10.16.1.11",
+      "onnx_sha256": "43554317addacc64fdfd67deae6c73168dffe439427509533bfb9c565a327b65",
+      "onnx_opset": [
+        [
+          "",
+          18
+        ]
+      ],
+      "onnx_ops": {
+        "Add": 3,
+        "Div": 1,
+        "Erf": 1,
+        "LayerNormalization": 2,
+        "MatMul": 6,
+        "Mul": 4,
+        "Reshape": 4,
+        "Slice": 3,
+        "Softmax": 1,
+        "Squeeze": 3,
+        "Transpose": 3
+      },
+      "parser_errors": [],
+      "log": [],
+      "network_layers": 133,
+      "builder_optimization_level": 3,
+      "build_s": 29.415,
+      "engine_bytes": 42180004,
+      "engine_sha256": "6d5069eb4b6a22b61f8bf1bcda82050dbc971f5d075e6fefccd805c66f579d10",
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "HALF",
+          "shape": [
+            4,
+            2048,
+            1024
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "HALF",
+          "shape": [
+            4,
+            2048,
+            1024
+          ]
+        }
+      ],
+      "layers": [
+        {
+          "Name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl0_0",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "x",
+              "Dimensions": [
+                4,
+                2048,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "node_layer_norm_normalizationBiased.1_myl0",
+              "Dimensions": [
+                4,
+                2048,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0x11ab4ac06feda51345df46605bdc840a",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_layer_norm]"
+        },
+        {
+          "Name": "node_linear_myl0_1",
+          "LayerType": "gemm",
+          "Inputs": [
+            {
+              "Name": "node_layer_norm_normalizationBiased.1_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__mye11675_myl0",
+              "Dimensions": [
+                8192,
+                3072
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize192x128x32_stage3_warpsize4x2x1_tensor16x8x16",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_linear]"
+        },
+        {
+          "Name": "__myl_TranSlicSlicReshMoveTranSlicReshMoveReshMove_myl0_2",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "__mye11675_myl0",
+              "Dimensions": [
+                4,
+                2048,
+                3,
+                16,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__mye11960_6_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            },
+            {
+              "Name": "__myln_k_arg__bb1_5_myl0",
+              "Dimensions": [
+                64,
+                64,
+                2048
+              ],
+              "Format/Datatype": "Half"
+            },
+            {
+              "Name": "__myln_k_arg__bb1_4_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "__myl_TranSlicSlicReshMoveTranSlicReshMoveReshMove_0xe952388e34bcd422d13fbc693706a8f4",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_view]\u001e[ONNX Layer: node_permute]\u001f[ONNX Layer: node_Slice_20]\u001f[ONNX Layer: node_Slice_16]\u001f[ONNX Layer: node_Slice_11]\u001f[ONNX Layer: node_unbind__1]\u001e[ONNX Layer: node_Reshape_40]\u001e[ONNX Layer: node_Transpose_41]"
+        },
+        {
+          "Name": "_gemm_mha_v2_myl0_3",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "__mye11960_6_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            },
+            {
+              "Name": "__myln_k_arg__bb1_5_myl0",
+              "Dimensions": [
+                64,
+                64,
+                2048
+              ],
+              "Format/Datatype": "Half"
+            },
+            {
+              "Name": "__myln_k_arg__bb1_4_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__mye11960_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "_gemm_mha_v2_0x61fe53373d8c5698758afa6666067dd5",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_scaled_dot_product_attention]\u001f[ONNX Layer: node_Softmax_50]\u001f[ONNX Layer: node_MatMul_49]\u001f[ONNX Layer: node_Mul_45]\u001f[ONNX Layer: node_Mul_48]"
+        },
+        {
+          "Name": "node_linear_1_myl0_4",
+          "LayerType": "gemm",
+          "Inputs": [
+            {
+              "Name": "__mye11960_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__myln_k_arg__bb1_8_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize192x128x32_stage3_warpsize4x2x1_tensor16x8x16",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_linear_1]"
+        },
+        {
+          "Name": "__myl_ReshReshTranReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl0_5",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "__myln_k_arg__bb1_8_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            },
+            {
+              "Name": "x",
+              "Dimensions": [
+                4,
+                2048,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__myln_k_arg__bb1_10_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            },
+            {
+              "Name": "__myln_k_arg__bb1_9_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "__myl_ReshReshTranReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0x3067ef4af3d90ce54299c4c0bebf2b2b",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_add]\u001f[ONNX Layer: node_layer_norm_1]"
+        },
+        {
+          "Name": "__myl_FcMulCastErfCastAddMulMul_myl0_6",
+          "LayerType": "fusion",
+          "Inputs": [
+            {
+              "Name": "__myln_k_arg__bb1_10_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__mye11780_11_myl0",
+              "Dimensions": [
+                8192,
+                8192
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "sm80_xmma_gemm_f16f16_f16f16_f16_nn_n_tilesize256x128x32_stage3_warpsize4x2x1_tensor16x8x16_by_fusion_tactic",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_Div_59]\u001f[ONNX Layer: node_Erf_60]\u001f[ONNX Layer: node_gelu]\u001f[ONNX Layer: node_Mul_64]\u001f[ONNX Layer: node_Add_62]\u001f[ONNX Layer: node_linear_2]"
+        },
+        {
+          "Name": "node_linear_3_myl0_7",
+          "LayerType": "gemm",
+          "Inputs": [
+            {
+              "Name": "__mye11780_11_myl0",
+              "Dimensions": [
+                8192,
+                8192
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__myln_k_arg__bb1_12_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize192x128x32_stage3_warpsize4x2x1_tensor16x8x16",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_linear_3]"
+        },
+        {
+          "Name": "__myl_AddReshTran_myl0_8",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "__myln_k_arg__bb1_9_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            },
+            {
+              "Name": "__myln_k_arg__bb1_12_myl0",
+              "Dimensions": [
+                8192,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "y",
+              "Dimensions": [
+                4,
+                2048,
+                1024
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "__myl_AddReshTran_0x870bd7ab5e0fe94894641fcba32c5d10",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_add_1]"
+        }
+      ]
+    },
+    "attention": {
+      "status": "ok",
+      "tensorrt": "10.16.1.11",
+      "onnx_sha256": "aa1aaaae3e8b2b36643e1a5547c295ada8931fe6e89b15e9bb3eef221850da0e",
+      "onnx_opset": [
+        [
+          "",
+          18
+        ]
+      ],
+      "onnx_ops": {
+        "MatMul": 2,
+        "Mul": 2,
+        "Reshape": 2,
+        "Softmax": 1,
+        "Transpose": 1
+      },
+      "parser_errors": [],
+      "log": [],
+      "network_layers": 12,
+      "builder_optimization_level": 3,
+      "build_s": 2.358,
+      "engine_bytes": 63980,
+      "engine_sha256": "66a00b1f8eebe5cd27838c6b7ff9449f0a894400c11d2ad66cdf49d2a4aa6b48",
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "HALF",
+          "shape": [
+            4,
+            16,
+            2048,
+            64
+          ]
+        },
+        {
+          "name": "k",
+          "dtype": "HALF",
+          "shape": [
+            4,
+            16,
+            2048,
+            64
+          ]
+        },
+        {
+          "name": "v",
+          "dtype": "HALF",
+          "shape": [
+            4,
+            16,
+            2048,
+            64
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "name": "o",
+          "dtype": "HALF",
+          "shape": [
+            4,
+            16,
+            2048,
+            64
+          ]
+        }
+      ],
+      "layers": [
+        {
+          "Name": "entry^bb^signal^1_myl0_0",
+          "LayerType": "signal",
+          "Inputs": [],
+          "Outputs": [],
+          "TacticName": "",
+          "StreamId": 0,
+          "EventId": 3,
+          "Metadata": ""
+        },
+        {
+          "Name": "entry^bb^wait^2_myl0_1",
+          "LayerType": "wait",
+          "Inputs": [],
+          "Outputs": [],
+          "TacticName": "",
+          "StreamId": 2,
+          "EventId": 3,
+          "Metadata": ""
+        },
+        {
+          "Name": "entry^bb^wait^1_myl0_2",
+          "LayerType": "wait",
+          "Inputs": [],
+          "Outputs": [],
+          "TacticName": "",
+          "StreamId": 1,
+          "EventId": 3,
+          "Metadata": ""
+        },
+        {
+          "Name": "__myl_ReshTran_myl0_3",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "k",
+              "Dimensions": [
+                4,
+                16,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__mye3080_4_myl0",
+              "Dimensions": [
+                64,
+                64,
+                2048
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "__myl_ReshTran_0x149b7495b4c65f6604115eb7d8755113",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_Reshape_19]\u001e[ONNX Layer: node_Transpose_20]"
+        },
+        {
+          "Name": "__myl_ReshMove_myl0_4",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "q",
+              "Dimensions": [
+                4,
+                16,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__mye3080_5_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "__myl_ReshMove_0x47b3e3aae4783ab1f775798bb705e07d",
+          "StreamId": 1,
+          "Metadata": ""
+        },
+        {
+          "Name": "__mye3121_myl0_5",
+          "LayerType": "signal",
+          "Inputs": [],
+          "Outputs": [],
+          "TacticName": "",
+          "StreamId": 1,
+          "EventId": 1,
+          "Metadata": ""
+        },
+        {
+          "Name": "__myl_ReshMove_myl0_6",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "v",
+              "Dimensions": [
+                4,
+                16,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__mye3080_6_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "__myl_ReshMove_0x47b3e3aae4783ab1f775798bb705e07d",
+          "StreamId": 2,
+          "Metadata": ""
+        },
+        {
+          "Name": "__mye3125_myl0_7",
+          "LayerType": "signal",
+          "Inputs": [],
+          "Outputs": [],
+          "TacticName": "",
+          "StreamId": 2,
+          "EventId": 2,
+          "Metadata": ""
+        },
+        {
+          "Name": "__mye3123_myl0_8",
+          "LayerType": "wait",
+          "Inputs": [],
+          "Outputs": [],
+          "TacticName": "",
+          "StreamId": 0,
+          "EventId": 1,
+          "Metadata": ""
+        },
+        {
+          "Name": "__mye3127_myl0_9",
+          "LayerType": "wait",
+          "Inputs": [],
+          "Outputs": [],
+          "TacticName": "",
+          "StreamId": 0,
+          "EventId": 2,
+          "Metadata": ""
+        },
+        {
+          "Name": "_gemm_mha_v2_myl0_10",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "__mye3080_5_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            },
+            {
+              "Name": "__mye3080_4_myl0",
+              "Dimensions": [
+                64,
+                64,
+                2048
+              ],
+              "Format/Datatype": "Half"
+            },
+            {
+              "Name": "__mye3080_6_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "__myln_k_arg__bb1_7_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "_gemm_mha_v2_0x08597bc5548fb244ee0e1f539cb7e0d9",
+          "StreamId": 0,
+          "Metadata": "[ONNX Layer: node_scaled_dot_product_attention]\u001f[ONNX Layer: node_Softmax_29]\u001f[ONNX Layer: node_MatMul_28]\u001f[ONNX Layer: node_Mul_24]\u001f[ONNX Layer: node_Mul_27]"
+        },
+        {
+          "Name": "__myl_Move_myl0_11",
+          "LayerType": "kgen",
+          "Inputs": [
+            {
+              "Name": "__myln_k_arg__bb1_7_myl0",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "Outputs": [
+            {
+              "Name": "o",
+              "Dimensions": [
+                64,
+                2048,
+                64
+              ],
+              "Format/Datatype": "Half"
+            }
+          ],
+          "TacticName": "__myl_Move_0x42ba366827ef0449329890d979f28e5c",
+          "StreamId": 0,
+          "Metadata": ""
+        }
+      ]
+    }
+  }
+}

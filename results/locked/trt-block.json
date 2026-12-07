@@ -1,0 +1,604 @@
+{
+  "meta": {
+    "command": "python bench/trt_block.py run --out results/locked/trt-block.json",
+    "git": "45c6979",
+    "date": "2026-12-07T05:31:57Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "torch 2.11.0+cu128, CUDA 12.8",
+    "tensorrt": "10.16.1.11",
+    "torch": "2.11.0+cu128",
+    "onnx": "1.23.2",
+    "onnxscript": "0.7.2",
+    "python": "3.12.3",
+    "stream": "one non-default CUDA stream for every call (SPEC 15)",
+    "fp16_reduced_precision_reduction": true,
+    "clocks_before": "810 MHz, 6251 MHz, 37.06, 20.51 W",
+    "clocks_after": "810 MHz, 6251 MHz, 39.69, 45.47 W",
+    "clock_events_before": "1487936392 us, 0 us, 0 us, 0 us",
+    "clock_events_after": "1494944973 us, 0 us, 0 us, 0 us",
+    "engines": {
+      "block": {
+        "onnx_sha256": "43554317addacc64fdfd67deae6c73168dffe439427509533bfb9c565a327b65",
+        "engine_sha256": "6d5069eb4b6a22b61f8bf1bcda82050dbc971f5d075e6fefccd805c66f579d10",
+        "build_s": 29.415
+      },
+      "attention": {
+        "onnx_sha256": "aa1aaaae3e8b2b36643e1a5547c295ada8931fe6e89b15e9bb3eef221850da0e",
+        "engine_sha256": "66a00b1f8eebe5cd27838c6b7ff9449f0a894400c11d2ad66cdf49d2a4aa6b48",
+        "build_s": 2.358
+      }
+    }
+  },
+  "status": "ok",
+  "accuracy": {
+    "trt": {
+      "max_abs": 0.00851708499003312,
+      "rms": 0.0014039330669050403,
+      "nonfinite": 0
+    },
+    "torch_eager": {
+      "max_abs": 0.0045258391025972955,
+      "rms": 0.0005162619945437613,
+      "nonfinite": 0
+    },
+    "verdict": {
+      "valid": false,
+      "control_valid": true,
+      "reasons": [
+        "RMS error above twice the control's"
+      ]
+    }
+  },
+  "rows": [
+    {
+      "kernel": "block",
+      "part": "block",
+      "version": "trt",
+      "dtype": "f16",
+      "shape": "4x2048x1024",
+      "checked": false,
+      "max_abs_err": 0.00851708499003312,
+      "kernels": [
+        {
+          "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0x11ab4ac06feda51345df46605bdc840a",
+          "launches": 1,
+          "total_ms": 0.0956
+        },
+        {
+          "name": "sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize192x128x32_stage3_warpsize4x2x1_tensor16x8x16_execute_kernel_trt",
+          "launches": 3,
+          "total_ms": 4.6535
+        },
+        {
+          "name": "__myl_TranSlicSlicReshMoveTranSlicReshMoveReshMove_0xe952388e34bcd422d13fbc693706a8f4",
+          "launches": 1,
+          "total_ms": 0.3661
+        },
+        {
+          "name": "_gemm_mha_v2_0x61fe53373d8c5698758afa6666067dd5",
+          "launches": 1,
+          "total_ms": 2.0394
+        },
+        {
+          "name": "__myl_ReshReshTranReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0x3067ef4af3d90ce54299c4c0bebf2b2b",
+          "launches": 1,
+          "total_ms": 0.174
+        },
+        {
+          "name": "sm80_xmma_gemm_f16f16_f16f16_f16_nn_n_tilesize256x128x32_stage3_warpsize4x2x1_tensor16x8x16_fused",
+          "launches": 1,
+          "total_ms": 3.4549
+        },
+        {
+          "name": "__myl_AddReshTran_0x870bd7ab5e0fe94894641fcba32c5d10",
+          "launches": 1,
+          "total_ms": 0.1474
+        }
+      ],
+      "median_ms": 10.929824,
+      "p10_ms": 10.924512,
+      "p25_ms": 10.926592,
+      "p75_ms": 10.93168,
+      "p90_ms": 10.932896,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 37.724,
+      "pct_torch": 105.04
+    },
+    {
+      "kernel": "block",
+      "part": "block",
+      "version": "torch_eager",
+      "dtype": "f16",
+      "shape": "4x2048x1024",
+      "checked": true,
+      "max_abs_err": 0.0045258391025972955,
+      "kernels": [
+        {
+          "name": "void at::native::(anonymous namespace)::vectorized_layer_norm_kernel<c10::Half, float, false>(int, float, c10::Half const*, c10::Half const*, c10::Half const*, float*, float*, c10::Half*)",
+          "launches": 2,
+          "total_ms": 0.2258
+        },
+        {
+          "name": "ampere_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn",
+          "launches": 4,
+          "total_ms": 7.9819
+        },
+        {
+          "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false, cutlass::half_t, Flash_kernel_traits<64, 128, 128, 4, cutlass::half_t> >, false, false, false, false, true, true, false, false>(pytorch_flash::Flash_fwd_params)",
+          "launches": 1,
+          "total_ms": 1.8684
+        },
+        {
+          "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<c10::Half>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::Half>, std::array<char*, 3ul>)",
+          "launches": 2,
+          "total_ms": 0.2846
+        },
+        {
+          "name": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#3}::operator()() const::{lambda(c10::Half)#1}, std::array<char*, 2ul> >(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#3}::operator()() const::{lambda(c10::Half)#1}, std::array<char*, 2ul>)",
+          "launches": 1,
+          "total_ms": 1.1085
+        },
+        {
+          "name": "Memset (Device)",
+          "launches": 1,
+          "total_ms": 0.0014
+        }
+      ],
+      "median_ms": 11.48112,
+      "p10_ms": 11.474784,
+      "p25_ms": 11.476768,
+      "p75_ms": 11.486432,
+      "p90_ms": 11.489504,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 35.9126,
+      "pct_torch": 100.0
+    },
+    {
+      "kernel": "attention",
+      "part": "attention",
+      "version": "trt",
+      "dtype": "f16",
+      "shape": "4x16x2048x64",
+      "checked": false,
+      "max_abs_err": 0.009395617118373112,
+      "kernels": [
+        {
+          "name": "__myl_ReshTran_0x149b7495b4c65f6604115eb7d8755113",
+          "launches": 1,
+          "total_ms": 0.1315
+        },
+        {
+          "name": "__myl_ReshMove_0x47b3e3aae4783ab1f775798bb705e07d",
+          "launches": 2,
+          "total_ms": 0.3121
+        },
+        {
+          "name": "_gemm_mha_v2_0x08597bc5548fb244ee0e1f539cb7e0d9",
+          "launches": 1,
+          "total_ms": 2.041
+        },
+        {
+          "name": "__myl_Move_0x42ba366827ef0449329890d979f28e5c",
+          "launches": 1,
+          "total_ms": 0.0668
+        }
+      ],
+      "median_ms": 2.510176,
+      "p10_ms": 2.507808,
+      "p25_ms": 2.508704,
+      "p75_ms": 2.511712,
+      "p90_ms": 2.513792,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 27.3764,
+      "pct_torch": 74.54
+    },
+    {
+      "kernel": "attention",
+      "part": "attention",
+      "version": "torch_sdpa",
+      "dtype": "f16",
+      "shape": "4x16x2048x64",
+      "checked": true,
+      "max_abs_err": 0.0009593265752907421,
+      "kernels": [
+        {
+          "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false, cutlass::half_t, Flash_kernel_traits<64, 128, 128, 4, cutlass::half_t> >, false, false, false, false, true, true, false, false>(pytorch_flash::Flash_fwd_params)",
+          "launches": 1,
+          "total_ms": 1.8651
+        }
+      ],
+      "median_ms": 1.871168,
+      "p10_ms": 1.869056,
+      "p25_ms": 1.869984,
+      "p75_ms": 1.872352,
+      "p90_ms": 1.873152,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 36.7254,
+      "pct_torch": 100.0
+    },
+    {
+      "kernel": "attention",
+      "part": "attention",
+      "version": "ck_fused",
+      "dtype": "f16",
+      "shape": "4x16x2048x64",
+      "checked": true,
+      "max_abs_err": 0.0009593265752907421,
+      "kernels": [
+        {
+          "name": "(anonymous namespace)::attention_fused_kernel(__half const*, __half const*, __half const*, __half*, int, int)",
+          "launches": 1,
+          "total_ms": 22.4782
+        }
+      ],
+      "median_ms": 22.481567,
+      "p10_ms": 22.476513,
+      "p25_ms": 22.478785,
+      "p75_ms": 22.485088,
+      "p90_ms": 22.486591,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 3.0567,
+      "pct_torch": 8.32
+    },
+    {
+      "kernel": "gemm",
+      "part": "qkv",
+      "version": "ck_v4",
+      "dtype": "f16f32",
+      "shape": "8192x3072x1024",
+      "checked": true,
+      "max_abs_err": 5.101523129269481e-06,
+      "kernels": [
+        {
+          "name": "void (anonymous namespace)::gemm_v4_tensor_core<true>(__half const*, __half const*, float*, int, int, int)",
+          "launches": 1,
+          "total_ms": 1.9871
+        }
+      ],
+      "median_ms": 1.990848,
+      "p10_ms": 1.98336,
+      "p25_ms": 1.986112,
+      "p75_ms": 1.994656,
+      "p90_ms": 1.997824,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 25.8883,
+      "pct_torch": 63.52
+    },
+    {
+      "kernel": "gemm",
+      "part": "qkv",
+      "version": "torch_mm_f32",
+      "dtype": "f16f32",
+      "shape": "8192x3072x1024",
+      "checked": true,
+      "max_abs_err": 5.101523129269481e-06,
+      "kernels": [
+        {
+          "name": "ampere_s1688gemm_fp16_128x128_ldg8_stages_32x1_nn",
+          "launches": 1,
+          "total_ms": 1.2632
+        }
+      ],
+      "median_ms": 1.264672,
+      "p10_ms": 1.262784,
+      "p25_ms": 1.26368,
+      "p75_ms": 1.26592,
+      "p90_ms": 1.26672,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 40.7533,
+      "pct_torch": 100.0
+    },
+    {
+      "kernel": "gemm",
+      "part": "qkv",
+      "version": "torch_linear",
+      "dtype": "f16",
+      "shape": "8192x3072x1024",
+      "checked": true,
+      "max_abs_err": 0.0007672972442378523,
+      "kernels": [
+        {
+          "name": "ampere_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn",
+          "launches": 1,
+          "total_ms": 1.2251
+        }
+      ],
+      "median_ms": 1.229056,
+      "p10_ms": 1.228096,
+      "p25_ms": 1.228544,
+      "p75_ms": 1.229472,
+      "p90_ms": 1.23008,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 41.9343,
+      "pct_torch": 102.9
+    },
+    {
+      "kernel": "gemm",
+      "part": "proj",
+      "version": "ck_v4",
+      "dtype": "f16f32",
+      "shape": "8192x1024x1024",
+      "checked": true,
+      "max_abs_err": 1.279262505704537e-06,
+      "kernels": [
+        {
+          "name": "void (anonymous namespace)::gemm_v4_tensor_core<true>(__half const*, __half const*, float*, int, int, int)",
+          "launches": 1,
+          "total_ms": 0.6994
+        }
+      ],
+      "median_ms": 0.704832,
+      "p10_ms": 0.701504,
+      "p25_ms": 0.703072,
+      "p75_ms": 0.707168,
+      "p90_ms": 0.709536,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 24.3744,
+      "pct_torch": 61.01
+    },
+    {
+      "kernel": "gemm",
+      "part": "proj",
+      "version": "torch_mm_f32",
+      "dtype": "f16f32",
+      "shape": "8192x1024x1024",
+      "checked": true,
+      "max_abs_err": 1.279262505704537e-06,
+      "kernels": [
+        {
+          "name": "ampere_s1688gemm_fp16_128x128_ldg8_stages_32x1_nn",
+          "launches": 1,
+          "total_ms": 0.4272
+        }
+      ],
+      "median_ms": 0.430016,
+      "p10_ms": 0.429536,
+      "p25_ms": 0.429696,
+      "p75_ms": 0.430336,
+      "p90_ms": 0.430688,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 39.9517,
+      "pct_torch": 100.0
+    },
+    {
+      "kernel": "gemm",
+      "part": "proj",
+      "version": "torch_linear",
+      "dtype": "f16",
+      "shape": "8192x1024x1024",
+      "checked": true,
+      "max_abs_err": 0.0002258695640193764,
+      "kernels": [
+        {
+          "name": "ampere_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn",
+          "launches": 1,
+          "total_ms": 0.4159
+        }
+      ],
+      "median_ms": 0.418784,
+      "p10_ms": 0.418464,
+      "p25_ms": 0.41856,
+      "p75_ms": 0.418912,
+      "p90_ms": 0.419168,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 41.0232,
+      "pct_torch": 102.68
+    },
+    {
+      "kernel": "gemm",
+      "part": "fc1",
+      "version": "ck_v4",
+      "dtype": "f16f32",
+      "shape": "8192x8192x1024",
+      "checked": true,
+      "max_abs_err": 5.9556259657256305e-06,
+      "kernels": [
+        {
+          "name": "void (anonymous namespace)::gemm_v4_tensor_core<true>(__half const*, __half const*, float*, int, int, int)",
+          "launches": 1,
+          "total_ms": 4.8644
+        }
+      ],
+      "median_ms": 4.870592,
+      "p10_ms": 4.862688,
+      "p25_ms": 4.867552,
+      "p75_ms": 4.875776,
+      "p90_ms": 4.88032,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 28.2181,
+      "pct_torch": 67.45
+    },
+    {
+      "kernel": "gemm",
+      "part": "fc1",
+      "version": "torch_mm_f32",
+      "dtype": "f16f32",
+      "shape": "8192x8192x1024",
+      "checked": true,
+      "max_abs_err": 5.9556259657256305e-06,
+      "kernels": [
+        {
+          "name": "ampere_s1688gemm_fp16_128x128_ldg8_stages_32x1_nn",
+          "launches": 1,
+          "total_ms": 3.2748
+        }
+      ],
+      "median_ms": 3.285312,
+      "p10_ms": 3.279648,
+      "p25_ms": 3.282688,
+      "p75_ms": 3.286944,
+      "p90_ms": 3.288384,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 41.8344,
+      "pct_torch": 100.0
+    },
+    {
+      "kernel": "gemm",
+      "part": "fc1",
+      "version": "torch_linear",
+      "dtype": "f16",
+      "shape": "8192x8192x1024",
+      "checked": true,
+      "max_abs_err": 0.0008227776779676788,
+      "kernels": [
+        {
+          "name": "ampere_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn",
+          "launches": 1,
+          "total_ms": 3.2068
+        }
+      ],
+      "median_ms": 3.211936,
+      "p10_ms": 3.210816,
+      "p25_ms": 3.211328,
+      "p75_ms": 3.212544,
+      "p90_ms": 3.213408,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 42.7901,
+      "pct_torch": 102.28
+    },
+    {
+      "kernel": "gemm",
+      "part": "fc2",
+      "version": "ck_v4",
+      "dtype": "f16f32",
+      "shape": "8192x1024x8192",
+      "checked": true,
+      "max_abs_err": 2.6061186645165435e-05,
+      "kernels": [
+        {
+          "name": "void (anonymous namespace)::gemm_v4_tensor_core<true>(__half const*, __half const*, float*, int, int, int)",
+          "launches": 1,
+          "total_ms": 5.8332
+        }
+      ],
+      "median_ms": 5.835584,
+      "p10_ms": 5.827808,
+      "p25_ms": 5.832512,
+      "p75_ms": 5.839776,
+      "p90_ms": 5.844608,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 23.5519,
+      "pct_torch": 51.38
+    },
+    {
+      "kernel": "gemm",
+      "part": "fc2",
+      "version": "torch_mm_f32",
+      "dtype": "f16f32",
+      "shape": "8192x1024x8192",
+      "checked": true,
+      "max_abs_err": 2.6061186645165435e-05,
+      "kernels": [
+        {
+          "name": "void cutlass::Kernel2<cutlass_80_tensorop_s16816gemm_f16_128x128_32x4_nn_align8>(cutlass_80_tensorop_s16816gemm_f16_128x128_32x4_nn_align8::Params)",
+          "launches": 1,
+          "total_ms": 2.9944
+        }
+      ],
+      "median_ms": 2.998336,
+      "p10_ms": 2.997504,
+      "p25_ms": 2.99776,
+      "p75_ms": 2.99872,
+      "p90_ms": 2.999072,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 45.8384,
+      "pct_torch": 100.0
+    },
+    {
+      "kernel": "gemm",
+      "part": "fc2",
+      "version": "torch_linear",
+      "dtype": "f16",
+      "shape": "8192x1024x8192",
+      "checked": true,
+      "max_abs_err": 0.0009880801533199701,
+      "kernels": [
+        {
+          "name": "Memset (Device)",
+          "launches": 1,
+          "total_ms": 0.0013
+        },
+        {
+          "name": "ampere_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn",
+          "launches": 1,
+          "total_ms": 3.1206
+        }
+      ],
+      "median_ms": 3.126784,
+      "p10_ms": 3.124512,
+      "p25_ms": 3.125376,
+      "p75_ms": 3.128032,
+      "p90_ms": 3.128992,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 43.9554,
+      "pct_torch": 95.89
+    },
+    {
+      "kernel": "layernorm",
+      "part": "ln1",
+      "version": "ck_layernorm",
+      "dtype": "f16",
+      "shape": "8192x1024",
+      "checked": true,
+      "max_abs_err": 0.0019514288188178242,
+      "kernels": [
+        {
+          "name": "void (anonymous namespace)::layernorm_kernel<__half>(__half const*, __half const*, __half const*, __half*, int, float)",
+          "launches": 1,
+          "total_ms": 0.1562
+        }
+      ],
+      "median_ms": 0.157472,
+      "p10_ms": 0.157184,
+      "p25_ms": 0.157344,
+      "p75_ms": 0.157536,
+      "p90_ms": 0.157632,
+      "iters": 50,
+      "l2_flushed": false,
+      "pct_torch": 68.2
+    },
+    {
+      "kernel": "layernorm",
+      "part": "ln1",
+      "version": "torch_layer_norm",
+      "dtype": "f16",
+      "shape": "8192x1024",
+      "checked": true,
+      "max_abs_err": 0.0019514288188178242,
+      "kernels": [
+        {
+          "name": "void at::native::(anonymous namespace)::vectorized_layer_norm_kernel<c10::Half, float, false>(int, float, c10::Half const*, c10::Half const*, c10::Half const*, float*, float*, c10::Half*)",
+          "launches": 1,
+          "total_ms": 0.1067
+        }
+      ],
+      "median_ms": 0.107392,
+      "p10_ms": 0.1072,
+      "p25_ms": 0.107328,
+      "p75_ms": 0.10752,
+      "p90_ms": 0.10768,
+      "iters": 50,
+      "l2_flushed": false,
+      "pct_torch": 100.0
+    }
+  ],
+  "trt_log": []
+}
