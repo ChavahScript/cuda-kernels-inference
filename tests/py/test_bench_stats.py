@@ -85,6 +85,28 @@ def test_softmax_long_torch_takes_the_median_by_the_index_rule_too():
     assert bench.timing_fields([2.5]) == {**one, "iters": 1}
 
 
+def test_trt_block_takes_the_median_by_the_index_rule_too():
+    """T7.5: bench/trt_block.py (SPEC 15) follows stats_of of bench_util.h for every statistic."""
+    bench = _bench_module("trt_block")
+    assert bench.timing_fields(_shuffled(50)) == {
+        "median_ms": 26.0,
+        "p10_ms": 6.0,
+        "p25_ms": 13.0,
+        "p75_ms": 38.0,
+        "p90_ms": 45.0,
+        "iters": 50,
+    }
+    assert bench.timing_fields(_shuffled(10))["median_ms"] == 6.0
+    assert bench.timing_fields([2.5]) == {
+        "median_ms": 2.5,
+        "p10_ms": 2.5,
+        "p25_ms": 2.5,
+        "p75_ms": 2.5,
+        "p90_ms": 2.5,
+        "iters": 1,
+    }
+
+
 def test_softmax_long_torch_divides_by_the_copy_kernel_of_its_directory(tmp_path):
     """SPEC 6: % of copy uses the copy kernel at 1 GiB in bandwidth.json next to the output.
 

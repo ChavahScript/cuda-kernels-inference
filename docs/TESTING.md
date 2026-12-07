@@ -97,7 +97,7 @@ The summary lines go to `results/sanitizer.txt`.
 | T7.2 | no memory-bound kernel exceeds 105 % of the bandwidth of its own kind of traffic: softmax and LayerNorm (read + write) of the copy kernel, the reduction (read only) of the read kernel of SPEC 7 (c) | if one does, the byte count or the cache flush is wrong; investigate, do not publish. (The reduction is also reported as % of copy; that figure can exceed 100 %, see SPEC 7.) Exception for softmax and LayerNorm rows whose output is smaller than the L2 cache (48 MB on the L4): their writes can stay in L2 as dirty lines and DRAM sees fewer bytes than counted (Nsight Compute: `dram__bytes_write.sum`, `results/ncu/dram-*.csv`). Such rows are marked `"output_fits_l2": true`, may exceed 105 %, and README does not use them. |
 | T7.3 | every benchmark row's kernel output was checked once in the same process against the key of its test (cheap check at the benchmark shape, cuBLAS for GEMM) | the result file has `"checked": true` per row; a row with `false` is not shown in README |
 | T7.4 | clocks before and after are recorded | present in every `meta`; in the runs of 2026-12-06 (`results/unlocked/`, `results/locked/`) and in `results/locked/softmax-long.json` and `softmax-long-torch.json` (SPEC 14) also the clock-event counters of SPEC 6, checked by `tests/py/test_results_files.py` |
-| T7.5 | the timer's order statistics (SPEC 6): `stats_of` in `bench/bench_util.h` (CTest `test_bench_util`, host code only, runs without a GPU) `percentile` / `timing_fields` in `bench/attention_torch.py` and `timing_fields` in `bench/softmax_long_torch.py` (`tests/py/test_bench_stats.py`), on the times 1 to N ms in shuffled order for N = 50, 10 and 1 (`scripts/sanitize.sh` skips `test_bench_util`: it makes no CUDA call for compute-sanitizer to attach to) | percentile `q` (0.1, 0.25, 0.5, 0.75, 0.9) is the element at index `⌊q·(N − 1) + 0.5⌋` of the sorted times; the median of `bench/attention_torch.py` is the mean of the two middle times, that of `bench/softmax_long_torch.py` follows the index rule |
+| T7.5 | the timer's order statistics (SPEC 6): `stats_of` in `bench/bench_util.h` (CTest `test_bench_util`, host code only, runs without a GPU) `percentile` / `timing_fields` in `bench/attention_torch.py` and `timing_fields` in `bench/softmax_long_torch.py` and `bench/trt_block.py` (`tests/py/test_bench_stats.py`), on the times 1 to N ms in shuffled order for N = 50, 10 and 1 (`scripts/sanitize.sh` skips `test_bench_util`: it makes no CUDA call for compute-sanitizer to attach to) | percentile `q` (0.1, 0.25, 0.5, 0.75, 0.9) is the element at index `⌊q·(N − 1) + 0.5⌋` of the sorted times; the median of `bench/attention_torch.py` is the mean of the two middle times, those of `bench/softmax_long_torch.py` and `bench/trt_block.py` follow the index rule |
 | T7.6 | trace summary and clock choice (SPEC 6, amendment of 2026-12-06): `scripts/gpu_trace.py` on a hand-made trace and supported-clocks list (`tests/py/test_gpu_trace.py`) | the values worked out in the test |
 | T7.7 | the runs of 2026-12-06 as committed (`tests/py/test_results_files.py`) | every row has `p10 ≤ p25 ≤ median ≤ p75 ≤ p90`; in `results/locked/` the trace of the whole run has no sample with a throttle reason and one SM clock in every sample with utilisation of at least 90 %, and every benchmark's `clocks_before` and `clocks_after` read that clock and memory at 6251 MHz (the clock-event counters are not used here: SPEC 6, correction to steps 3 and 4). The same holds for the SPEC 14 run: `results/locked/softmax-long.json`, `softmax-long-torch.json` and their trace `gpu-trace-softmax-long.json` |
 
@@ -119,7 +119,7 @@ A provider whose T8.2/T8.3 fails is marked **not valid** in README, with its num
 | # | Check | Pass |
 |---|---|---|
 | T9.1 (py, CPU, CI) | README results table equals what `scripts/results.py` produces from `results/` | `scripts/results.py --check README.md` exits 0; `tests/py/test_results_table.py` |
-| T9.2 (py, CPU, CI) | `scripts/results.py` writes `[X]` for missing files and rows, and formats numbers as SPEC 11 says | `tests/py/test_results_table.py` on a temporary results directory |
+| T9.2 (py, CPU, CI) | `scripts/results.py` writes `[X]` for missing files and rows, and formats numbers as SPEC 11 says, the transformer-block table of SPEC 15 included | `tests/py/test_results_table.py` on a temporary results directory |
 | T9.3 (review) | every number in README or `docs/` outside the generated table cites a results file that holds it | reviewer, by search; listed in LOG |
 | T9.4 (review) | no wording of SPEC/CONTRACT rule 2 appears ("built with agents" and similar) outside `docs/AGENT-WORKFLOW.md` | `grep` in the review |
 
@@ -150,6 +150,9 @@ A check that has never failed counts for nothing. After the code passes, the rev
 | long-row softmax: chunk sums merged without the factor `exp(m_k − M)` | T12.1, T12.2 |
 | long-row softmax: row offset computed as if each row were padded to whole chunks | T12.1 on sizes that are not multiples of 4096 |
 | long-row softmax: a chunk of only `-inf` not given the sum 0 (its `exp(-inf - -inf)` is NaN) | T12.3 |
+| transformer block: the QKV output split as `[B, S, H, 3, D]` instead of `[B, S, 3, H, D]` | T13.4 |
+| transformer block: GELU with the tanh approximation | T13.4 |
+| transformer block: the TensorRT runner returns `block_forward`'s output instead of running the engine (a silent fallback) | T13.5 (kernel screen) |
 
 ## 12. Long-row softmax (SPEC 14)
 
@@ -166,3 +169,17 @@ Every row runs the shapes of SPEC 14 unless it names others. The output buffer i
 | T12.7 | no writes outside `y` | `2×4097`, `3×12289`, fp32 and fp16 `normal` | 4 KiB guard bands before and after `y`, filled with `0xFF` bytes, unchanged |
 | T12.8 (py) | fp32 and fp16, `normal` and `offset`, against `torch.softmax(x.double(), -1)`; `masked` entries exactly `0` | `3×32769, 2×1048577` | as T12.1 / T12.4; the error of PyTorch's own fp32 or fp16 result is printed beside ours, not checked |
 | T12.9 | bad arguments | `rows = 0`, `cols = 0`, `rows = 2^20 + 1`, `cols = 2^24 + 1`, null `x`, `y` or workspace, `x == y`, `workspace_bytes` one byte short | `CK_ERR_INVALID` |
+
+## 13. Transformer block (SPEC 15)
+
+`tests/py/test_trt_block.py`. T13.1 to T13.3 and T13.7 run anywhere, CI included. T13.4 needs torch (a CPU is enough). T13.5 and T13.6 need the GPU host with the `trt` group: they skip only when `tensorrt_bindings` cannot be imported, and with TensorRT installed a missing engine fails. They use the benchmark's weights (seed 1700, held by the engine) and inputs of their own seeds.
+
+| # | Check | Pass |
+|---|---|---|
+| T13.1 | FLOP counts and GEMM shapes of the block | the values of SPEC 15 (412 316 860 416 for the block, 68 719 476 736 for the attention) |
+| T13.2 | the block rule of SPEC 15 (check 1) on hand-made error figures | twice the control's maximum and RMS error passes, anything above fails; inf or NaN fails; a control above 2^-5 (maximum) or 2^-9 (RMS) fails the check as a control failure |
+| T13.3 | the kernel-name screen of SPEC 15 (check 3) on hand-made names | names with `at::`, `pytorch_flash::`, `cunn_` or `fmha_cutlass` are PyTorch's; TensorRT's (`__myl_…`, `_gemm_mha_v2…`, `sm80_xmma_gemm_…_trt`) and cuBLAS's are not |
+| T13.4 | `block_forward` in fp64 against a loop implementation in Python floats (`math.erf`, explicit sums, a max-subtracted softmax), B 2, S 5, H 2, D 4, f 16, seed 13004 | every output within 1e-10 |
+| T13.5 | the block engine in `models/trt-block/` (or `$CK_TRT_DIR`): present, built from the ONNX file beside it (its SHA-256 in the engine's record), inputs and outputs `x`, `y` fp16 `[4, 2048, 1024]`; its output for x of seed 13005 against the fp64 key, with `torch_eager` as control; one call's kernels are listed and none is PyTorch's | SPEC 15 checks 1 and 3 |
+| T13.6 | the attention engine: inputs `q`, `k`, `v` and output `o`, fp16 `[4, 16, 2048, 64]`; q, k ~ N(0, 2) and v ~ N(0, 1) of seed 13006, against `F.scaled_dot_product_attention` in fp64 | SPEC 5's tolerance, `3e-3 + 3e-3·|ref|`; kernels as T13.5 |
+| T13.7 | `results/locked/trt-block-build.json` and `trt-block.json` as committed | build status `ok` with no parser error for both engines; versions recorded; `iters` 50 and ordered quartiles in every row; the block verdict and the `trt` block row's `checked` equal the rule of SPEC 15 applied to the recorded errors; every `trt` row lists kernels and none is PyTorch's; clocks before and after at the locked clock and 6251 MHz, clock-event counters recorded (T7.4, T7.7); the trace `gpu-trace-trt-block.json` has no throttled sample |
