@@ -29,7 +29,8 @@ def test_missing_files_give_placeholder(tmp_path):
     """T9.2: an empty results directory gives [X] in every value cell, locked and unlocked."""
     table = results.build_table(tmp_path)
     assert "[X] GB/s" in table and "[X] TFLOP/s" in table
-    kernel_lines = [ln for ln in table.splitlines() if "GB/s" in ln or "TFLOP/s" in ln]
+    # Kernel-table lines carry a value with its unit; the block table of SPEC 15 has neither.
+    kernel_lines = [ln for ln in table.splitlines() if "[X] GB/s" in ln or "[X] TFLOP/s" in ln]
     assert kernel_lines
     for ln in kernel_lines:
         cells = [c.strip() for c in ln.split("|")]
@@ -155,3 +156,58 @@ def test_rule_c_decides_and_rule_a_failure_stays_visible(tmp_path):
     )
     table = results.build_table(tmp_path)
     assert "| VALID (rule C), rule A failed |" in table
+
+
+def _block_row(part: str, version: str, median: float, checked: bool = True, **extra) -> dict:
+    row = {"kernel": "block", "part": part, "version": version, "median_ms": median}
+    row |= {"p25_ms": median * 0.99, "p75_ms": median * 1.01, "checked": checked}
+    return row | extra
+
+
+def test_block_table_from_the_locked_run(tmp_path):
+    """SPEC 11, 15: the transformer-block table reads results/locked/trt-block.json: median,
+    TFLOP/s, % of the part's PyTorch reference, IQR and the output check of each row."""
+    rows = [
+        _block_row("block", "trt", 10.0, checked=False, tflops=41.2, pct_torch=110.0),
+        _block_row("block", "torch_eager", 11.0, tflops=37.5, pct_torch=100.0),
+        _block_row("attention", "ck_fused", 22.4816, tflops=3.0567, pct_torch=8.32),
+        _block_row("ln1", "ck_layernorm", 0.1576, pct_torch=68.2),
+    ]
+    _write(tmp_path / "locked" / "trt-block.json", rows)
+    table = results.build_table(tmp_path)
+    assert (
+        "| Transformer block, fp16, clocks locked | Median (ms) | TFLOP/s | Relative | IQR "
+        "| Output check | File |" in table
+    )
+    # T7.3: a row that fails its check shows no number, and says why.
+    assert (
+        "| Block, TensorRT 10.16 engine | [X] | [X] | [X] % of PyTorch eager | [X] % "
+        "| fails: not shown | `trt-block.json` |" in table
+    )
+    assert (
+        "| Block, PyTorch eager | 11.000 | 37.50 | 100.0 % of PyTorch eager | 2.00 % "
+        "| passes | `trt-block.json` |" in table
+    )
+    assert (
+        "| Attention 4 x 16 x 2048 x 64, fused kernel of this repository | 22.482 | 3.06 "
+        "| 8.3 % of PyTorch SDPA | 2.00 % | passes | `trt-block.json` |" in table
+    )
+    # LayerNorm has no FLOP count (SPEC 15): the TFLOP/s cell stays empty, not [X].
+    assert (
+        "| LayerNorm 8192 x 1024, this repository | 0.158 |  | 68.2 % of PyTorch | 2.00 % "
+        "| passes | `trt-block.json` |" in table
+    )
+    # A row that is not in the file: [X] everywhere, check included.
+    assert (
+        "| Attention 4 x 16 x 2048 x 64, PyTorch SDPA | [X] | [X] | [X] % of PyTorch SDPA | [X] % "
+        "| [X] | `trt-block.json` |" in table
+    )
+
+
+def test_block_table_reads_only_the_locked_run(tmp_path):
+    """SPEC 11: the block rows come from results/locked/ only, never from another directory."""
+    row = _block_row("block", "torch_eager", 11.0, tflops=37.5, pct_torch=100.0)
+    _write(tmp_path / "unlocked" / "trt-block.json", [row])
+    _write(tmp_path / "trt-block.json", [row])
+    table = results.build_table(tmp_path)
+    assert "| Block, PyTorch eager | [X] | [X] | [X] % of PyTorch eager | [X] % | [X] |" in table
