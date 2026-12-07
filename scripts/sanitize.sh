@@ -12,6 +12,9 @@ trap 'rm -f "$log"' EXIT
 
 for t in build/tests/test_*; do
   name=$(basename "$t")
+  # Host code only (TESTING T7.5): it makes no CUDA call, so compute-sanitizer has nothing to
+  # attach to and stops with "terminated before first instrumented API call".
+  if [ "$name" = test_bench_util ]; then continue; fi
   tools="memcheck racecheck synccheck"
   case "$name" in test_gemm | test_attention) tools="$tools initcheck" ;; esac
   for tool in $tools; do
