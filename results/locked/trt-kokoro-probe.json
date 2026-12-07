@@ -1,0 +1,603 @@
+{
+  "meta": {
+    "command": "python -m inference.trt_probe all --out results/locked/trt-kokoro-probe.json",
+    "git": "45a28a7",
+    "date": "2026-12-07T06:12:00Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "Build cuda_13.5.r13.5/compiler.39125733_0",
+    "onnx": "1.23.2",
+    "clocks_before": "810 MHz, 6251 MHz, 38.00, 20.56 W",
+    "clocks_after": "810 MHz, 6251 MHz, 39.69, 21.13 W"
+  },
+  "graph_nodes": 2463,
+  "whole": {
+    "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+    "tensorrt": "10.16.1.11",
+    "nodes": 2463,
+    "parsed": true,
+    "parser_errors": [],
+    "network_layers": 8530,
+    "build_s": 9.6,
+    "built": false,
+    "myelin_warning": true,
+    "errors": [
+      "[buildSingleLayer.cpp::buildSingleLayer::627] Error Code 2: Internal Error (Assertion rb->initializeTactic(tactic, context) failed.  In buildSingleLayer at /_src/optimizer/builder/buildSingleLayer.cpp:627)"
+    ]
+  },
+  "bisect_any_failure": {
+    "last_ok": {
+      "prefix": 1321,
+      "last_node": "/encoder/Cast_2",
+      "last_op": "Cast"
+    },
+    "first_fail": {
+      "prefix": 1322,
+      "last_node": "/encoder/Range",
+      "last_op": "Range"
+    },
+    "builds": [
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1232,
+        "last_node": "/encoder/bert/encoder/albert_layer_groups.0/albert_layers.0/activation_11/Pow",
+        "last_op": "Pow",
+        "outputs": 152,
+        "nodes": 1232,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6031,
+        "build_s": 10.2,
+        "built": true,
+        "myelin_warning": false,
+        "errors": []
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1847,
+        "last_node": "/decoder/decoder/generator/noise_res.0/adain2.2/ReduceMean_2",
+        "last_op": "ReduceMean",
+        "outputs": 83,
+        "nodes": 1847,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 7364,
+        "build_s": 9.5,
+        "built": false,
+        "myelin_warning": true,
+        "errors": [
+          "[buildSingleLayer.cpp::buildSingleLayer::627] Error Code 2: Internal Error (Assertion rb->initializeTactic(tactic, context) failed.  In buildSingleLayer at /_src/optimizer/builder/buildSingleLayer.cpp:627)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1539,
+        "last_node": "/decoder/decoder/generator/m_source/l_linear/MatMul",
+        "last_op": "MatMul",
+        "outputs": 120,
+        "nodes": 1539,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6874,
+        "build_s": 9.4,
+        "built": false,
+        "myelin_warning": false,
+        "errors": [
+          "Error Code: 9: Skipping tactic 0x0000000000000000 due to exception [shape.cpp:175: ~op_constraints_msg_streamer_t] \nError during shape inference of\n/encoder/N.1/upsample/Resize_output_0 : f32[1, 512, __mye61479_proxy] = resize(/encoder/N.0/Div_2_output_0), shape=(1, 512, __mye61479_proxy), mode=nearest, coordinate_transformation=asymmetric, selector_for_single_pixel=formula, nearest_rounding=floor",
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight.../decoder/decoder/encode/norm2/Div_1]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1385,
+        "last_node": "/encoder/N.0/Div_2",
+        "last_op": "Div",
+        "outputs": 136,
+        "nodes": 1385,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6618,
+        "build_s": 31.1,
+        "built": false,
+        "myelin_warning": false,
+        "errors": [
+          "[trainStationBuilder.cpp::populateTrainStationsDetails::494] Error Code 2: Internal Error (Assertion volume < kSHAPE_TENSOR_MAX_VOLUME failed.  In populateTrainStationsDetails at /_src/optimizer/gpu/jit/trainStationBuilder.cpp:494)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1308,
+        "last_node": "/encoder/predictor/duration_proj/linear_layer/MatMul",
+        "last_op": "MatMul",
+        "outputs": 143,
+        "nodes": 1308,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6392,
+        "build_s": 11.7,
+        "built": true,
+        "myelin_warning": false,
+        "errors": []
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1346,
+        "last_node": "/encoder/F0.0/norm1/Sub",
+        "last_op": "Sub",
+        "outputs": 144,
+        "nodes": 1346,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6556,
+        "build_s": 17.9,
+        "built": false,
+        "myelin_warning": false,
+        "errors": [
+          "[trainStationBuilder.cpp::populateTrainStationsDetails::494] Error Code 2: Internal Error (Assertion volume < kSHAPE_TENSOR_MAX_VOLUME failed.  In populateTrainStationsDetails at /_src/optimizer/gpu/jit/trainStationBuilder.cpp:494)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1327,
+        "last_node": "/encoder/Less",
+        "last_op": "Less",
+        "outputs": 145,
+        "nodes": 1327,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6458,
+        "build_s": 11.7,
+        "built": false,
+        "myelin_warning": false,
+        "errors": [
+          "[trainStationBuilder.cpp::populateTrainStationsDetails::494] Error Code 2: Internal Error (Assertion volume < kSHAPE_TENSOR_MAX_VOLUME failed.  In populateTrainStationsDetails at /_src/optimizer/gpu/jit/trainStationBuilder.cpp:494)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1317,
+        "last_node": "/encoder/CumSum",
+        "last_op": "CumSum",
+        "outputs": 143,
+        "nodes": 1317,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6408,
+        "build_s": 12.0,
+        "built": true,
+        "myelin_warning": false,
+        "errors": []
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1322,
+        "last_node": "/encoder/Range",
+        "last_op": "Range",
+        "outputs": 145,
+        "nodes": 1322,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6452,
+        "build_s": 11.8,
+        "built": false,
+        "myelin_warning": false,
+        "errors": [
+          "[trainStationBuilder.cpp::populateTrainStationsDetails::494] Error Code 2: Internal Error (Assertion volume < kSHAPE_TENSOR_MAX_VOLUME failed.  In populateTrainStationsDetails at /_src/optimizer/gpu/jit/trainStationBuilder.cpp:494)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1319,
+        "last_node": "/encoder/Slice_1",
+        "last_op": "Slice",
+        "outputs": 145,
+        "nodes": 1319,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6438,
+        "build_s": 11.9,
+        "built": true,
+        "myelin_warning": false,
+        "errors": []
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1320,
+        "last_node": "/encoder/Unsqueeze_2",
+        "last_op": "Unsqueeze",
+        "outputs": 145,
+        "nodes": 1320,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6440,
+        "build_s": 12.0,
+        "built": true,
+        "myelin_warning": false,
+        "errors": []
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1321,
+        "last_node": "/encoder/Cast_2",
+        "last_op": "Cast",
+        "outputs": 145,
+        "nodes": 1321,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6441,
+        "build_s": 12.0,
+        "built": true,
+        "myelin_warning": false,
+        "errors": []
+      }
+    ]
+  },
+  "bisect_myelin_warning": {
+    "last_ok": {
+      "prefix": 1559,
+      "last_node": "/decoder/decoder/decode.0/norm1/Mul_2",
+      "last_op": "Mul"
+    },
+    "first_fail": {
+      "prefix": 1560,
+      "last_node": "/decoder/decoder/generator/Pad",
+      "last_op": "Pad"
+    },
+    "builds": [
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1232,
+        "last_node": "/encoder/bert/encoder/albert_layer_groups.0/albert_layers.0/activation_11/Pow",
+        "last_op": "Pow",
+        "outputs": 152,
+        "nodes": 1232,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6031,
+        "build_s": 10.2,
+        "built": true,
+        "myelin_warning": false,
+        "errors": []
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1847,
+        "last_node": "/decoder/decoder/generator/noise_res.0/adain2.2/ReduceMean_2",
+        "last_op": "ReduceMean",
+        "outputs": 83,
+        "nodes": 1847,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 7364,
+        "build_s": 9.4,
+        "built": false,
+        "myelin_warning": true,
+        "errors": [
+          "[buildSingleLayer.cpp::buildSingleLayer::627] Error Code 2: Internal Error (Assertion rb->initializeTactic(tactic, context) failed.  In buildSingleLayer at /_src/optimizer/builder/buildSingleLayer.cpp:627)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1539,
+        "last_node": "/decoder/decoder/generator/m_source/l_linear/MatMul",
+        "last_op": "MatMul",
+        "outputs": 120,
+        "nodes": 1539,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6874,
+        "build_s": 9.4,
+        "built": false,
+        "myelin_warning": false,
+        "errors": [
+          "Error Code: 9: Skipping tactic 0x0000000000000000 due to exception [shape.cpp:175: ~op_constraints_msg_streamer_t] \nError during shape inference of\n/encoder/N.1/upsample/Resize_output_0 : f32[1, 512, __mye61479_proxy] = resize(/encoder/N.0/Div_2_output_0), shape=(1, 512, __mye61479_proxy), mode=nearest, coordinate_transformation=asymmetric, selector_for_single_pixel=formula, nearest_rounding=floor",
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight.../decoder/decoder/encode/norm2/Div_1]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1693,
+        "last_node": "/decoder/decoder/decode.1/Div_3",
+        "last_op": "Div",
+        "outputs": 104,
+        "nodes": 1693,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 7129,
+        "build_s": 9.0,
+        "built": false,
+        "myelin_warning": true,
+        "errors": [
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight.../decoder/decoder/decode.1/Div_3]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1616,
+        "last_node": "/decoder/decoder/generator/noise_res.1/adain1.0/Add_2",
+        "last_op": "Add",
+        "outputs": 118,
+        "nodes": 1616,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 7006,
+        "build_s": 8.9,
+        "built": false,
+        "myelin_warning": true,
+        "errors": [
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight.../decoder/decoder/decode.0/Add]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1577,
+        "last_node": "/decoder/decoder/decode.0/conv1/Conv",
+        "last_op": "Conv",
+        "outputs": 116,
+        "nodes": 1577,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6942,
+        "build_s": 8.9,
+        "built": false,
+        "myelin_warning": true,
+        "errors": [
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight...ONNXTRT_squeezeTensor_7092]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1558,
+        "last_node": "/decoder/decoder/generator/Reshape",
+        "last_op": "Reshape",
+        "outputs": 118,
+        "nodes": 1558,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6905,
+        "build_s": 9.4,
+        "built": false,
+        "myelin_warning": false,
+        "errors": [
+          "Error Code: 9: Skipping tactic 0x0000000000000000 due to exception [shape.cpp:175: ~op_constraints_msg_streamer_t] \nError during shape inference of\n/encoder/N.1/upsample/Resize_output_0 : f32[1, 512, __mye61914_proxy] = resize(/encoder/N.0/Div_2_output_0), shape=(1, 512, __mye61914_proxy), mode=nearest, coordinate_transformation=asymmetric, selector_for_single_pixel=formula, nearest_rounding=floor",
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight.../decoder/decoder/decode.0/norm1/Sub]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1567,
+        "last_node": "/decoder/decoder/generator/Unsqueeze_3",
+        "last_op": "Unsqueeze",
+        "outputs": 121,
+        "nodes": 1567,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6923,
+        "build_s": 8.9,
+        "built": false,
+        "myelin_warning": true,
+        "errors": [
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight.../decoder/decoder/decode.0/norm1/Sqrt]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1562,
+        "last_node": "/decoder/decoder/generator/Shape_2",
+        "last_op": "Shape",
+        "outputs": 120,
+        "nodes": 1562,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6916,
+        "build_s": 8.9,
+        "built": false,
+        "myelin_warning": true,
+        "errors": [
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight.../decoder/decoder/decode.0/norm1/ReduceMean_2]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1560,
+        "last_node": "/decoder/decoder/generator/Pad",
+        "last_op": "Pad",
+        "outputs": 119,
+        "nodes": 1560,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6913,
+        "build_s": 8.9,
+        "built": false,
+        "myelin_warning": true,
+        "errors": [
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight.../decoder/decoder/decode.0/norm1/Mul_2]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      },
+      {
+        "onnx": "/home/ubuntu/work/cuda-inference/models/kokoro/onnx/model.onnx",
+        "tensorrt": "10.16.1.11",
+        "prefix": 1559,
+        "last_node": "/decoder/decoder/decode.0/norm1/Mul_2",
+        "last_op": "Mul",
+        "outputs": 119,
+        "nodes": 1559,
+        "parsed": true,
+        "parser_errors": [],
+        "network_layers": 6906,
+        "build_s": 9.4,
+        "built": false,
+        "myelin_warning": false,
+        "errors": [
+          "Error Code: 9: Skipping tactic 0x0000000000000000 due to exception [shape.cpp:175: ~op_constraints_msg_streamer_t] \nError during shape inference of\n/encoder/N.1/upsample/Resize_output_0 : f32[1, 512, __mye61916_proxy] = resize(/encoder/N.0/Div_2_output_0), shape=(1, 512, __mye61916_proxy), mode=nearest, coordinate_transformation=asymmetric, selector_for_single_pixel=formula, nearest_rounding=floor",
+          "IBuilder::buildSerializedNetwork: Error Code 10: Internal Error (Could not find any implementation for node {ForeignNode[encoder.predictor.F0.0.norm1.fc.weight.../decoder/decoder/decode.0/norm1/Mul_2]}. In computeCosts at /_src/optimizer/common/tactic/optimizer.cpp:4265)"
+        ]
+      }
+    ]
+  },
+  "pieces": {
+    "encoder": {
+      "onnx": "/home/ubuntu/work/cuda-inference/models/trt-probe/pieces/encoder.onnx",
+      "tensorrt": "10.16.1.11",
+      "nodes": 964,
+      "parsed": true,
+      "parser_errors": [],
+      "network_layers": 2315,
+      "build_s": 10.2,
+      "built": true,
+      "myelin_warning": false,
+      "errors": [],
+      "sha256": "8e78c95130b2bff143e0c2c36faad5912f42db61086672525c85e829570cfdb3",
+      "profile": {
+        "input_ids": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            64
+          ],
+          [
+            1,
+            512
+          ]
+        ]
+      }
+    },
+    "align": {
+      "onnx": "/home/ubuntu/work/cuda-inference/models/trt-probe/pieces/align.onnx",
+      "tensorrt": "10.16.1.11",
+      "nodes": 17,
+      "parsed": true,
+      "parser_errors": [],
+      "network_layers": 74,
+      "build_s": 3.4,
+      "built": true,
+      "myelin_warning": false,
+      "errors": [],
+      "sha256": "1e58e12a8d167e1c30c196da4ca7b235d82e9d4ac176988108c413b9fa1cd820",
+      "profile": {
+        "durations": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            64
+          ],
+          [
+            1,
+            512
+          ]
+        ],
+        "d_t": [
+          [
+            1,
+            640,
+            3
+          ],
+          [
+            1,
+            640,
+            64
+          ],
+          [
+            1,
+            640,
+            512
+          ]
+        ],
+        "t_en": [
+          [
+            1,
+            512,
+            3
+          ],
+          [
+            1,
+            512,
+            64
+          ],
+          [
+            1,
+            512,
+            512
+          ]
+        ]
+      }
+    },
+    "decoder": {
+      "onnx": "/home/ubuntu/work/cuda-inference/models/trt-probe/pieces/decoder.onnx",
+      "tensorrt": "10.16.1.11",
+      "nodes": 1483,
+      "parsed": true,
+      "parser_errors": [],
+      "network_layers": 6186,
+      "build_s": 84.4,
+      "built": true,
+      "myelin_warning": false,
+      "errors": [],
+      "sha256": "d3e3e01f415d1afea66077c96300722b523f42cb270fc46f2f1aa84792f89b38",
+      "profile": {
+        "en": [
+          [
+            1,
+            640,
+            1
+          ],
+          [
+            1,
+            640,
+            128
+          ],
+          [
+            1,
+            640,
+            2048
+          ]
+        ],
+        "asr": [
+          [
+            1,
+            512,
+            1
+          ],
+          [
+            1,
+            512,
+            128
+          ],
+          [
+            1,
+            512,
+            2048
+          ]
+        ]
+      }
+    }
+  }
+}

@@ -1,8 +1,8 @@
 {
   "meta": {
     "command": "python -m inference.check_c gpu --runs results/locked --out results/locked/inference-check-c.json",
-    "git": "45a28a7",
-    "date": "2026-12-07T06:11:26Z",
+    "git": "8c89202",
+    "date": "2026-12-07T06:28:49Z",
     "asr": {
       "package": "faster-whisper",
       "model": "small.en",
@@ -119,6 +119,53 @@
           "wer": 0.0,
           "logmel_distance_db": 2.8323598593588177,
           "snr_db": 8.211968187351914,
+          "pass_logmel": false,
+          "pass_wer": true,
+          "pass_duration": true,
+          "pass": false
+        }
+      ]
+    },
+    "trt-split-fp32": {
+      "valid": false,
+      "per_text": [
+        {
+          "text": "short",
+          "samples_ref": 88200,
+          "samples_test": 88200,
+          "duration_diff_rel": 0.0,
+          "transcript": "The quick test sentence checks how fast the first sound arrives.",
+          "wer": 0.0,
+          "logmel_distance_db": 2.8333456388807976,
+          "snr_db": 9.065078198677975,
+          "pass_logmel": false,
+          "pass_wer": true,
+          "pass_duration": true,
+          "pass": false
+        },
+        {
+          "text": "medium",
+          "samples_ref": 297000,
+          "samples_test": 297000,
+          "duration_diff_rel": 0.0,
+          "transcript": "Graphics processors run thousands of threads at once. A speech model turns a line of text into sound in a single pass. This sentence is here to make the clip a few seconds longer.",
+          "wer": 0.0,
+          "logmel_distance_db": 2.807399304867777,
+          "snr_db": 9.539899147418007,
+          "pass_logmel": false,
+          "pass_wer": true,
+          "pass_duration": true,
+          "pass": false
+        },
+        {
+          "text": "long",
+          "samples_ref": 839400,
+          "samples_test": 839400,
+          "duration_diff_rel": 0.0,
+          "transcript": "Text-to-speech is a common job for a small GPU. The model reads phonemes, predicts how long each one should last, and then builds a waveform from that plan. On a processor, the same work runs on a handful of cores. On a graphics card, it spreads across many more. Whether that is faster depends on how much of the model fits the card's strengths. Short clips may be dominated by fixed costs, such as copying data and launching work. Longer clips give the card more to do at once. This paragraph exists to measure the difference.",
+          "wer": 0.0,
+          "logmel_distance_db": 2.8199099583804554,
+          "snr_db": 9.580005178566813,
           "pass_logmel": false,
           "pass_wer": true,
           "pass_duration": true,

@@ -1,0 +1,136 @@
+{
+  "meta": {
+    "command": "python -m inference.split_mix --out results/locked/trt-split-mix.json",
+    "git": "8c89202",
+    "date": "2026-12-07T06:26:15Z",
+    "ort_version": "1.32.0",
+    "pieces": {
+      "encoder": "8e78c95130b2bff143e0c2c36faad5912f42db61086672525c85e829570cfdb3",
+      "align": "1e58e12a8d167e1c30c196da4ca7b235d82e9d4ac176988108c413b9fa1cd820",
+      "decoder": "d3e3e01f415d1afea66077c96300722b523f42cb270fc46f2f1aa84792f89b38"
+    },
+    "clocks": "810 MHz, 6251 MHz, 38.19, 36.08 W"
+  },
+  "rows": [
+    {
+      "mix": "encoder=cpu,align=cpu,decoder=cpu",
+      "text": "short",
+      "samples_ref": 88200,
+      "samples_test": 88200,
+      "logmel_distance_db": 0.0,
+      "snr_db": Infinity
+    },
+    {
+      "mix": "encoder=cpu,align=cpu,decoder=cpu",
+      "text": "medium",
+      "samples_ref": 297000,
+      "samples_test": 297000,
+      "logmel_distance_db": 0.0,
+      "snr_db": Infinity
+    },
+    {
+      "mix": "encoder=cpu,align=cpu,decoder=cpu",
+      "text": "long",
+      "samples_ref": 839400,
+      "samples_test": 839400,
+      "logmel_distance_db": 0.0,
+      "snr_db": Infinity
+    },
+    {
+      "mix": "encoder=trt,align=cpu,decoder=cpu",
+      "text": "short",
+      "samples_ref": 88200,
+      "samples_test": 88200,
+      "logmel_distance_db": 0.320969491270385,
+      "snr_db": 17.362058423912533
+    },
+    {
+      "mix": "encoder=trt,align=cpu,decoder=cpu",
+      "text": "medium",
+      "samples_ref": 297000,
+      "samples_test": 297000,
+      "logmel_distance_db": 0.4091039380258941,
+      "snr_db": 11.927812603335655
+    },
+    {
+      "mix": "encoder=trt,align=cpu,decoder=cpu",
+      "text": "long",
+      "samples_ref": 839400,
+      "samples_test": 839400,
+      "logmel_distance_db": 0.4022823454968016,
+      "snr_db": 12.132168299320384
+    },
+    {
+      "mix": "encoder=trt,align=trt,decoder=cpu",
+      "text": "short",
+      "samples_ref": 88200,
+      "samples_test": 88200,
+      "logmel_distance_db": 0.3181306779223487,
+      "snr_db": 17.83170007740434
+    },
+    {
+      "mix": "encoder=trt,align=trt,decoder=cpu",
+      "text": "medium",
+      "samples_ref": 297000,
+      "samples_test": 297000,
+      "logmel_distance_db": 0.4023937856293171,
+      "snr_db": 12.070234607135715
+    },
+    {
+      "mix": "encoder=trt,align=trt,decoder=cpu",
+      "text": "long",
+      "samples_ref": 839400,
+      "samples_test": 839400,
+      "logmel_distance_db": 0.39961635431365594,
+      "snr_db": 12.206924290263663
+    },
+    {
+      "mix": "encoder=cpu,align=cpu,decoder=trt",
+      "text": "short",
+      "samples_ref": 88200,
+      "samples_test": 88200,
+      "logmel_distance_db": 2.8259832685787862,
+      "snr_db": 9.036835227647217
+    },
+    {
+      "mix": "encoder=cpu,align=cpu,decoder=trt",
+      "text": "medium",
+      "samples_ref": 297000,
+      "samples_test": 297000,
+      "logmel_distance_db": 2.8062196905845287,
+      "snr_db": 9.523479292195217
+    },
+    {
+      "mix": "encoder=cpu,align=cpu,decoder=trt",
+      "text": "long",
+      "samples_ref": 839400,
+      "samples_test": 839400,
+      "logmel_distance_db": 2.8197589778890513,
+      "snr_db": 9.567268881974119
+    },
+    {
+      "mix": "encoder=trt,align=trt,decoder=trt",
+      "text": "short",
+      "samples_ref": 88200,
+      "samples_test": 88200,
+      "logmel_distance_db": 2.825947602188007,
+      "snr_db": 8.931115081053408
+    },
+    {
+      "mix": "encoder=trt,align=trt,decoder=trt",
+      "text": "medium",
+      "samples_ref": 297000,
+      "samples_test": 297000,
+      "logmel_distance_db": 2.818448066743143,
+      "snr_db": 8.02671814926838
+    },
+    {
+      "mix": "encoder=trt,align=trt,decoder=trt",
+      "text": "long",
+      "samples_ref": 839400,
+      "samples_test": 839400,
+      "logmel_distance_db": 2.8323598593588177,
+      "snr_db": 8.211968187351914
+    }
+  ]
+}
