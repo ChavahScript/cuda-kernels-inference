@@ -1,18 +1,20 @@
 Internal ctest changing into directory: <repo>/build
 Test project <repo>/build
     Start 1: test_reduce
-1/6 Test #1: test_reduce ......................   Passed    0.62 sec
+1/7 Test #1: test_reduce ......................   Passed    0.62 sec
     Start 2: test_softmax
-2/6 Test #2: test_softmax .....................   Passed    0.94 sec
-    Start 3: test_layernorm
-3/6 Test #3: test_layernorm ...................   Passed    0.68 sec
-    Start 4: test_gemm
-4/6 Test #4: test_gemm ........................   Passed    3.69 sec
-    Start 5: test_attention
-5/6 Test #5: test_attention ...................   Passed    1.25 sec
-    Start 6: test_bench_util
-6/6 Test #6: test_bench_util ..................   Passed    0.00 sec
+2/7 Test #2: test_softmax .....................   Passed    0.93 sec
+    Start 3: test_softmax_long
+3/7 Test #3: test_softmax_long ................   Passed    8.89 sec
+    Start 4: test_layernorm
+4/7 Test #4: test_layernorm ...................   Passed    0.67 sec
+    Start 5: test_gemm
+5/7 Test #5: test_gemm ........................   Passed    3.73 sec
+    Start 6: test_attention
+6/7 Test #6: test_attention ...................   Passed    1.26 sec
+    Start 7: test_bench_util
+7/7 Test #7: test_bench_util ..................   Passed    0.00 sec
 
-100% tests passed, 0 tests failed out of 6
+100% tests passed, 0 tests failed out of 7
 
-Total Test time (real) =   7.19 sec
+Total Test time (real) =  16.11 sec
