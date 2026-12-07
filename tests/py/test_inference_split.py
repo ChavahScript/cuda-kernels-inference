@@ -235,3 +235,18 @@ def test_phase_split_at_zero_bins():
     assert got["zero_bins"] == 2 and got["bins"] == 4
     assert got["max_abs_nonzero"] == pytest.approx(0.3)
     assert got["max_abs_zero"] == pytest.approx(3.0)
+
+
+def test_phase_split_by_ratio():
+    """T8.11: the phase difference split at |imag / real| = 1 of the CPU STFT."""
+    np = pytest.importorskip("numpy")
+    split_values = pytest.importorskip("inference.split_values")
+    stft = np.zeros((1, 2, 1, 2))  # frames 2, bins 1
+    stft[0, 0, 0] = [1.0, 0.5]  # |im / re| = 0.5
+    stft[0, 1, 0] = [0.5, 2.0]  # |im / re| = 4
+    ref = np.array([[[0.4636, 1.3258]]])  # [1, bins, frames]
+    test = ref + np.array([[[0.1, 2.0]]])
+    got = split_values.phase_split_by_ratio(stft, ref, test)
+    assert got["bins_ratio_above_1"] == 1 and got["bins"] == 2
+    assert got["max_abs_ratio_at_most_1"] == pytest.approx(0.1)
+    assert got["max_abs_ratio_above_1"] == pytest.approx(2.0)
