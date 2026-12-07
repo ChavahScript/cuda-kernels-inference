@@ -248,6 +248,7 @@ LOCKED_PROVIDERS = [
     ("cuda", "GPU, CUDA provider"),
     ("trt-split", "GPU, TensorRT, three engines"),
     ("trt-split-fp32", "GPU, TensorRT, three engines, TF32 off"),
+    ("trt-split-sin", "GPU, TensorRT, three engines, sine argument reduced"),
 ]
 INFERENCE_FIELDS = [
     ("ttfa_ms", "Time to first audio (ms)", ".1f"),

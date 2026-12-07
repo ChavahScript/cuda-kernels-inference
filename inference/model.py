@@ -18,7 +18,7 @@ MODEL_DIR = ROOT / "models" / "kokoro"
 SUMS_FILE = ROOT / "inference" / "SHA256SUMS"  # committed copy of the table in docs/DATA.md
 TEXTS_FILE = ROOT / "inference" / "texts.json"
 OUT_DIR = ROOT / "inference" / "out"
-PROVIDERS = ("cpu", "cuda", "cuda-fp32", "trt", "trt-split", "trt-split-fp32")
+PROVIDERS = ("cpu", "cuda", "cuda-fp32", "trt", "trt-split", "trt-split-fp32", "trt-split-sin")
 # Provider name -> the execution provider that must come first in session.get_providers().
 FIRST_PROVIDER = {
     "cpu": "CPUExecutionProvider",
@@ -27,6 +27,7 @@ FIRST_PROVIDER = {
     "trt": "TensorrtExecutionProvider",
     "trt-split": "TensorrtExecutionProvider",  # every piece's session (inference/split.py)
     "trt-split-fp32": "TensorrtExecutionProvider",
+    "trt-split-sin": "TensorrtExecutionProvider",
 }
 
 

@@ -28,7 +28,7 @@ from inference import metrics, model, split
 
 EXPECTED_INPUTS = {"input_ids", "style", "speed"}
 KEPT_PASSES = 2  # waveforms of these timed passes go to inference/out/ (check.py needs two)
-SPLIT_DIR = model.ROOT / "models" / "kokoro-split"  # the pieces of `trt-split` (SPEC 9)
+SPLIT_DIR = split.piece_dir(model.ROOT, "trt-split")  # the pieces of `trt-split` (SPEC 9)
 
 
 def prepare(texts: list[dict], vocab: dict[str, int], voice: np.ndarray) -> list[dict]:
@@ -82,8 +82,9 @@ def create_split_session(provider: str, verbose: bool = False) -> split.SplitSes
         opts = model.session_options(verbose)
         for key, value in split.session_config().items():
             opts.add_session_config_entry(key, value)
+        path = split.piece_dir(model.ROOT, provider) / f"{piece}.onnx"
         sessions[piece] = ort.InferenceSession(
-            str(SPLIT_DIR / f"{piece}.onnx"), sess_options=opts, providers=providers[piece]
+            str(path), sess_options=opts, providers=providers[piece]
         )
     return split.SplitSession(sessions)
 
@@ -185,7 +186,11 @@ def main(argv: list[str] | None = None) -> int:
         # Before any session: TensorRT reads the environment when it builds an engine.
         os.environ.update(split.ENVIRONMENT[args.provider])
         result["environment"] = split.ENVIRONMENT[args.provider]
-        paths = split.write_pieces(model_path, SPLIT_DIR)
+        reduce_sine = args.provider in split.SINE_REDUCED
+        result["sine_argument_reduced"] = reduce_sine
+        paths = split.write_pieces(
+            model_path, split.piece_dir(model.ROOT, args.provider), reduce_sine=reduce_sine
+        )
         result["pieces"] = {piece: {"sha256": model.sha256_file(p)} for piece, p in paths.items()}
     failure: Exception | None = None
     with captured_stderr() as native:
