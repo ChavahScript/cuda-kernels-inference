@@ -19,3 +19,6 @@ for name in bandwidth reduction softmax layernorm gemm attention; do
   flock "$lock" "build/bench/bench_$name" --out "$out/$name.json"
 done
 flock "$lock" uv run --group gpu python bench/attention_torch.py --out "$out/attention-torch.json"
+# SPEC 14 (since 2026-12-07): the long-row softmax and PyTorch's softmax at the same shapes.
+flock "$lock" build/bench/bench_softmax_long --out "$out/softmax-long.json"
+flock "$lock" uv run --group gpu python bench/softmax_long_torch.py --out "$out/softmax-long-torch.json"

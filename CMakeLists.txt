@@ -48,7 +48,7 @@ target_link_libraries(ck_shared PUBLIC CUDA::cudart)
 ck_warnings(ck_shared)
 
 # Benchmarks (SPEC 6, 7). Executables land in build/bench/.
-foreach(name bandwidth reduction softmax layernorm gemm attention)
+foreach(name bandwidth reduction softmax softmax_long layernorm gemm attention)
   add_executable(bench_${name} bench/bench_${name}.cu)
   target_link_libraries(bench_${name} PRIVATE ck CUDA::cublas)
   target_include_directories(bench_${name} PRIVATE bench tests/cuda)

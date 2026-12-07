@@ -5,7 +5,8 @@
 // rows and cols override the 8192x4096 of the softmax and LayerNorm names (used to check the DRAM
 // traffic of other benchmark shapes). Names and shapes: reduce (2^26), softmax-f32, softmax-f16, layernorm-f32, layernorm-f16
 // (8192x4096), gemm-v1 .. gemm-v4, gemm-cublas (4096^3), attention-naive, attention-fused
-// (B=4, H=16, S=2048, D=64, causal 0).
+// (B=4, H=16, S=2048, D=64, causal 0), softmax-long-f32, softmax-long-f16 (SPEC 14, rows x cols
+// up to 2^26 elements; SPEC 14 counts the DRAM bytes at 64 1048576).
 #include <nvtx3/nvToolsExt.h>
 
 #include <cstdio>
@@ -21,7 +22,8 @@
 int main(int argc, char** argv) {
   if (argc != 2 && argc != 4) {
     std::fprintf(stderr, "usage: %s <reduce|softmax-f32|softmax-f16|layernorm-f32|layernorm-f16|"
-                         "gemm-v1..v4|gemm-cublas|attention-naive|attention-fused> [rows cols]\n",
+                         "gemm-v1..v4|gemm-cublas|attention-naive|attention-fused|"
+                         "softmax-long-f32|softmax-long-f16> [rows cols]\n",
                  argv[0]);
     return 2;
   }
@@ -54,6 +56,11 @@ int main(int argc, char** argv) {
     call = [=] { return ck_softmax_rows_f32(static_cast<float*>(a), static_cast<float*>(c), rows, cols, nullptr); };
   } else if (name == "softmax-f16") {
     call = [=] { return ck_softmax_rows_f16(a, c, rows, cols, nullptr); };
+  } else if (name == "softmax-long-f32") {
+    call = [=] { return ck_softmax_long_f32(static_cast<float*>(a), static_cast<float*>(c), rows, cols, ws,
+                                            ws_bytes, nullptr); };
+  } else if (name == "softmax-long-f16") {
+    call = [=] { return ck_softmax_long_f16(a, c, rows, cols, ws, ws_bytes, nullptr); };
   } else if (name == "layernorm-f32") {
     call = [=] { return ck_layernorm_f32(static_cast<float*>(a), static_cast<float*>(b), static_cast<float*>(d),
                                          static_cast<float*>(c), rows, cols, 1e-5f, nullptr); };
