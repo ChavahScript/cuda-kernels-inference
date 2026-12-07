@@ -101,6 +101,18 @@ Run log: [LOG.md](../LOG.md), "TensorRT for Kokoro, second attempt".
 - [x] README table, INFERENCE notes
 - [x] clocks reset at the end of the step (LOG)
 
+## M11. The `sm_89` build (SPEC 12, amendment of 2026-12-07)
+
+Every kernel number up to this step came from `compute_75` PTX that the driver compiled at load time (LOG, 2026-12-06). The comparison of the two builds is fixed in SPEC 12 before the `sm_89` build is timed.
+
+- [ ] SPEC 12 amendment, T7.8 and T10.4 written before the fix
+- [ ] T10.4 (`test_build_arch`) committed first and failing on the GPU host with the old `CMakeLists.txt`
+- [ ] `CMakeLists.txt` sets the architecture before `project()`; T10.4 passes
+- [ ] with the `sm_89` build: CTest, pytest, sanitizers (TESTING 6) and the planted bugs (TESTING 11) pass as with `compute_75`
+- [ ] unlocked and locked runs of `scripts/bench_all.sh` (`results/unlocked-sm89/`, `results/locked-sm89/`) and the block's parts (`results/locked-sm89/trt-block.json`) — T7.8, T13.7
+- [ ] README tables read the `sm_89` runs; the before-and-after in README, KERNELS and LOG
+- [ ] clocks reset at the end of the step (LOG)
+
 ## Not done
 
 Out of scope from the start, so that what is built is right:
