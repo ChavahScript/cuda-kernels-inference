@@ -140,7 +140,7 @@ def test_row_that_fails_t72_is_not_shown(tmp_path):
     not published (softmax and LayerNorm: % of copy; the reduction: % of the read kernel, so its %
     of copy may exceed 105). A row marked output_fits_l2 (SPEC 7) is exempt; 105 % itself passes."""
     split = {"kernel": "softmax", "version": "split_rows", "dtype": "f32", "shape": "64x1048576"}
-    split |= {"gbps": 244.0, "pct_copy": 105.81, "median_ms": 2.2, "p25_ms": 2.19, "p75_ms": 2.21}
+    split |= {"gbps": 244.0, "pct_copy": 105.81, "median_ms": 2.0, "p25_ms": 1.99, "p75_ms": 2.01}
     at_limit = split | {"dtype": "f16", "gbps": 241.0, "pct_copy": 105.0}
     torch_row = split | {"version": "torch_softmax", "gbps": 120.9, "pct_copy": 52.5}
     _write(tmp_path / UNLOCKED / "softmax-long.json", [split, at_limit])

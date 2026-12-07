@@ -278,8 +278,23 @@ def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+# TESTING T7.2: a memory-bound row above this share of the bandwidth of its own kind of traffic
+# is investigated and not published.
+T72_LIMIT_PCT = 105.0
+
+
+def fails_t72(row: dict) -> bool:
+    """TESTING T7.2: the reduction is held to the read kernel (`pct_read`), softmax and LayerNorm
+    to the copy kernel (`pct_copy`); a row whose output fits in the L2 (SPEC 7) is exempt."""
+    if row.get("output_fits_l2") is True:
+        return False
+    value = row.get("pct_read" if row.get("kernel") == "reduce_sum" else "pct_copy")
+    return _is_number(value) and value > T72_LIMIT_PCT
+
+
 def _row(results: Path, cell: Cell, cache: dict[str, dict | None]) -> dict | None:
-    """The first row of `cell.file` whose keys equal `cell.match`; None if missing or unchecked."""
+    """The first row of `cell.file` whose keys equal `cell.match`; None if missing, unchecked
+    (TESTING T7.3) or above the bandwidth ceiling of T7.2."""
     if cell.file not in cache:
         cache[cell.file] = _load(results, cell.file)
     data = cache[cell.file]
@@ -287,8 +302,7 @@ def _row(results: Path, cell: Cell, cache: dict[str, dict | None]) -> dict | Non
         return None
     for row in data.get("rows", []):
         if all(row.get(k) == v for k, v in cell.match):
-            # TESTING T7.3: unchecked rows are not shown
-            return None if row.get("checked") is False else row
+            return None if row.get("checked") is False or fails_t72(row) else row
     return None
 
 
