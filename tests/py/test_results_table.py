@@ -257,6 +257,10 @@ def test_locked_inference_table(tmp_path):
         "| GPU, TensorRT, three engines, TF32 off | [X] | [X] | [X] | [X] | [X] "
         "| `results/locked/inference-trt-split-fp32.json` |" in results.build_table(tmp_path)
     )
+    assert (
+        "| GPU, TensorRT, three engines, sine argument reduced | [X] | [X] | [X] | [X] | [X] "
+        "| `results/locked/inference-trt-split-sin.json` |" in results.build_table(tmp_path)
+    )
     # Without a rule C file the GPU rows show no number.
     (locked / "inference-check-c.json").unlink()
     assert (
