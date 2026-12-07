@@ -63,7 +63,7 @@ Run log: [LOG.md](../LOG.md), "Clock lock and re-timing".
 - [x] a trace of clocks, power and throttle reasons, and a rule for the locked clock written before any probe — T7.6
 - [x] unlocked re-run (`results/unlocked/`), probes (`results/locked/probe-<F>/`), locked run at 810 MHz (`results/locked/`) — T7.4, T7.7
 - [x] README table with locked and unlocked numbers and their IQR — T9.1, T9.2
-- [ ] clocks back to default (`sudo nvidia-smi -rgc`, `sudo nvidia-smi -rmc`): left locked on 2026-12-06 for the next steps of that day's work, whose last step resets them
+- [x] clocks back to default (`sudo nvidia-smi -rgc`, `sudo nvidia-smi -rmc`): left locked on 2026-12-06 for the next steps, reset on 2026-12-07 at the end of the Kokoro TensorRT step (LOG)
 
 ## M8. Long-row softmax (SPEC 14)
 
@@ -89,6 +89,18 @@ Run log: [LOG.md](../LOG.md), "TensorRT on a transformer block".
 - [x] the three planted bugs of TESTING 11 for the block caught — `results/planted.txt`
 - [x] README table and section, INFERENCE notes
 
+## M10. TensorRT for Kokoro, second attempt (SPEC 9, amendment of 2026-12-07)
+
+Run log: [LOG.md](../LOG.md), "TensorRT for Kokoro, second attempt".
+
+- [x] the amendment and the tests written before the code; the tests fail against a stub (b380388)
+- [x] the failing part found: TensorRT's build fails from the duration alignment on (`/encoder/Range`, a frame count known only at run time) — `results/locked/trt-kokoro-probe.json`
+- [x] `trt-split`: the graph cut there into three TensorRT-only sessions, the cut exact (T8.8), timed under the locked clock with `cpu` and `cuda` — `results/locked/inference-*.json`
+- [ ] the output check: `trt-split`, and the variants `trt-split-fp32` and `trt-split-sin` written after it failed, fail rule C (log-mel distance about 2.8 dB against 0.4206 dB, same words and durations), so TensorRT has no valid Kokoro number — `results/locked/inference-check-c.json`
+- [x] diagnosis: the change comes from the decoder engine and is first visible in the harmonic source — `results/locked/trt-split-mix.json`, `trt-split-decoder-values.json`
+- [x] README table, INFERENCE notes
+- [x] clocks reset at the end of the step (LOG)
+
 ## Not done
 
 Out of scope from the start, so that what is built is right:
@@ -99,7 +111,7 @@ Out of scope from the start, so that what is built is right:
 - Tensor cores in the fused attention kernel (the fused kernel may use CUDA cores only; its TFLOP/s will say so).
 - Attention with head dimension other than 64, different query and key lengths, padding masks, dropout, grouped-query attention, KV cache.
 - Kokoro: fp16 or int8 model variants, batching, concurrent streams, a server, streaming inside one sentence, voices other than `af_heart`, G2P speed.
-- TensorRT beyond its 60-minute time box.
+- TensorRT for Kokoro beyond its two boxes (60 minutes on 2026-12-02/03, about two hours on 2026-12-07): why the harmonic source's sines differ in TensorRT (the `CumSum` phase is the untested suspect), the corrected phase, why ONNX Runtime's CUDA provider does not show the change, a TensorRT decoder with the harmonic source left outside it, TensorRT called directly for the pieces, TensorRT 11, fp16.
 - Rule C uses one speech recogniser (`small.en`) and three short texts; a second recogniser, more texts and a listening test with several listeners are not done. The owner's listening check was informal and is not data.
 - Any comparison with other GPUs; all numbers are from one L4.
 - The one-block softmax of SPEC 2 is unchanged and still reads a long row three times (slow at 2048x32768 fp32, `results/softmax.json`); long rows go to the split-row kernel of SPEC 14 instead.

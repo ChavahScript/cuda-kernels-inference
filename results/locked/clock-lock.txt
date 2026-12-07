@@ -118,3 +118,11 @@ power.limit [W], enforced.power.limit [W], power.default_limit [W], power.min_li
 
 ## 2026-12-07T04:08:39Z state after the locked run
 810 MHz, 6251 MHz, 40.09, 20.77 W, 0x0000000000000001
+
+## 2026-12-07T06:47:17Z reset at the end of the Kokoro TensorRT step (SPEC 9, amendment of 2026-12-07)
+before: 810 MHz, 6251 MHz, 37.06, 20.49 W, 0x0000000000000001
+$ sudo -n nvidia-smi -rgc
+All done.
+$ sudo -n nvidia-smi -rmc
+All done.
+after, idle: 210 MHz, 405 MHz, 36.31, 12.91 W, 0x0000000000000001

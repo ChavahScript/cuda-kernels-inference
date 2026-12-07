@@ -49,6 +49,8 @@ All rows are the `long` text (8 sentences, 34.975 s of audio), medians of 10 tim
 | `cuda-fp32` (TF32 off) | 157.6 | 0.038 | 26.62 | 0.0302 | valid (rule C), rule A failed | `results/inference-cuda-fp32.json` |
 | `trt` | not completed | | | | | `results/inference-trt.json` |
 
+The `trt` row is the attempt of 2026-12-02/03. The second attempt of 2026-12-07 and a re-timing of `cpu` and `cuda` with the clocks locked are in [TensorRT, second attempt](#tensorrt-second-attempt-2026-12-07-the-whole-graph-in-three-engines-audio-fails-rule-c).
+
 - Throughput of `cuda` over `cpu`: 26.28 / 2.65 = 9.9 times; dollars per audio hour 0.3033 / 0.0306 = 9.9 times. The price is the same instance's hourly rate in both rows (SPEC 9), so the cost ratio is the throughput ratio. A CPU-only instance would change the CPU figure.
 - Time to first audio: 1408.5 / 159.5 = 8.8 times lower on `cuda`.
 - The three texts give the same picture (`short`, `medium`: see the files). The `short` text is the one where fixed costs weigh most: RTF 0.0426 against 0.0381 on `long` for `cuda`.
@@ -100,7 +102,7 @@ Box: the SPEC says 60 minutes, the brief for this build said 45; the work took r
 - Tried without effect: builder optimisation level 0, 1 and the default; both TensorRT versions; a shape-annotated copy of the model (`onnx.shape_inference` with data propagation; `onnxruntime.tools.symbolic_shape_infer` itself crashes on this graph); excluding operator types (`STFT`, `LSTM`, `NonZero`, `ScatterND`, `CumSum`, `Range`) from the TensorRT provider, which splits the graph into pieces that fail to parse ("has no shape specified", and a parse error at a `Gather` node).
 - Not tried: rewriting the model graph for TensorRT, TensorRT 11 (the provider links version 10), or another ONNX Runtime build. All three are outside the time box and the SPEC.
 - A silent fallback was found and removed on the way: ONNX Runtime's Python `run()` catches a failing provider, switches the session to CUDA and CPU, retries once, and `get_providers()` after that is not what the first call reported. A first TensorRT attempt therefore produced CUDA numbers (identical SNR, 12.26 dB, to the `cuda` run) labelled as TensorRT. `inference/run.py` now calls `session.disable_fallback()` and fails if the provider list changes during the run. The `cuda` and `cuda-fp32` files in `results/` were produced after that change.
-- Kokoro on TensorRT is still not completed. On 2026-12-07 the same TensorRT version ran directly, without ONNX Runtime, on a transformer block: next section.
+- On 2026-12-07 the same TensorRT version ran directly, without ONNX Runtime, on a transformer block (next section), and a second attempt on Kokoro found the failing part and ran the whole graph in TensorRT as three engines; its audio fails rule C (the section after next).
 
 ## TensorRT on a transformer block (2026-12-07, SPEC 15)
 
@@ -131,6 +133,73 @@ scripts/gpu_trace.sh results/locked/gpu-trace-trt-block.csv flock /tmp/gpu-timin
 python3 scripts/gpu_trace.py summary results/locked/gpu-trace-trt-block.csv --out results/locked/gpu-trace-trt-block.json
 uv run --group gpu --group trt pytest -q tests/py/test_trt_block.py   # T13.5 and T13.6 fail: the finding above
 ```
+
+## TensorRT, second attempt (2026-12-07): the whole graph in three engines, audio fails rule C
+
+[SPEC 9, amendment of 2026-12-07](SPEC.md#amendment-of-2026-12-07-tensorrt-second-attempt-trt-split) fixed the design, the check and the timing before any TensorRT audio existed. Two variants were added afterwards, each written into the SPEC before it ran, and the order is said there. Box: about two hours of work from 05:43 UTC; the last diagnosis wrote its file at 06:42 UTC (`meta.date` of `results/locked/trt-split-decoder-values.json`), and the documents, the test records and the clock reset followed (LOG). Same TensorRT build as before (10.16.1.11 for CUDA 13, the `trt` group's libraries on `LD_LIBRARY_PATH`), ONNX Runtime 1.32.0.
+
+**Where the engine build fails** (`results/locked/trt-kokoro-probe.json`, written by `inference/trt_probe.py`, which calls TensorRT directly and keeps its verbose log):
+
+- TensorRT's ONNX parser takes all 2463 nodes (8530 network layers) with no error. The build of the whole graph fails after 9.6 s with the messages of the first attempt, "Myelin graph could not be created" and the `initializeTactic` assertion. So the failure is TensorRT's own, not ONNX Runtime's.
+- Builds of the first n nodes, with every tensor they pass on made an output: every prefix built up to n = 1321 succeeded, and every prefix from n = 1322 on failed (14 of 14 builds in the record). The prefix of 1322 nodes ends at `/encoder/Range`. That node builds the frame index 0 … F − 1 from the sum of the predicted durations, so the number of frames F is known only after the durations are computed (a data-dependent shape). A prefix that ends there fails with "Assertion volume < kSHAPE_TENSOR_MAX_VOLUME failed". The first prefix that shows the whole graph's Myelin warning ends at `/decoder/decoder/generator/Pad` (n = 1560), with "Could not find any implementation for node {ForeignNode[…]}".
+- The three parts that the alignment separates build on their own (`pieces` in the same file): `encoder` (964 nodes, up to the durations) in 10.2 s; `align` (17 nodes, F data-dependent at its output) in 3.4 s; and `decoder` (1483 nodes: the F0 and energy predictors with their LSTM, the decoder, the generator, the STFT and the inverse STFT) in 84.4 s, once F is an input dimension with a profile of 1 to 2048 frames.
+
+**What ran** (`trt-split`, `inference/split.py`). The graph cut at the alignment into three ONNX files, each in an ONNX Runtime session whose only provider is TensorRT, with the CPU fallback switched off: every node runs in TensorRT, or the session is not created. The three sessions were created in 94.38 s (three engine builds), and ONNX Runtime placed the three graphs as three TensorRT nodes, none on the CPU (`node_placement`, `cold_start` in `results/locked/inference-trt-split.json`). The cut changes no arithmetic: on the CPU provider with graph optimisation off, the three pieces in sequence give the waveform of the whole graph bit for bit (TESTING T8.8, passed on the host). No node needed ONNX Runtime's CUDA provider.
+
+**Output check: fails** (`results/locked/inference-check-c.json`, rule C with its thresholds of 2026-12-02: log-mel distance at most 0.4206 dB, word error rate at most 0.02, durations within 1 %):
+
+| Provider | Log-mel distance, short / medium / long (dB) | Word error rate | Durations | Rule C |
+|---|---|---|---|---|
+| `cuda` (re-run with the clocks locked) | 0.416 / 0.396 / 0.410 | 0 | equal | passes |
+| `trt-split` | 2.826 / 2.818 / 2.832 | 0 | equal | fails |
+| `trt-split-fp32` (TF32 off) | 2.833 / 2.807 / 2.820 | 0 | equal | fails |
+| `trt-split-sin` (sine argument reduced) | 2.833 / 2.811 / 2.825 | 0 | equal | fails |
+
+TensorRT's audio has the CPU's words and timing (equal sample counts, so equal predicted durations), but its log-mel spectrogram is about 2.8 dB away from the CPU's on average, 6.7 times the limit. So no TensorRT row has a valid number. The variants:
+
+- `trt-split-fp32` builds the engines with `NVIDIA_TF32_OVERRIDE=0`, added to see whether TF32 explains the failure, as `cuda-fp32` was for `cuda`. It does not. The kernels show that TF32 was off: in three profiled calls, 13 of the 125 kernel names of `trt-split` contain `tf32` and none of the 119 of `trt-split-fp32` do (Nsight Systems, `results/locked/nsys-trt-split-kernels.csv` and `nsys-trt-split-fp32-kernels.csv`).
+- `trt-split-sin` reduces the argument of the harmonic source's sine to [-π, π] before the sine (exact in real arithmetic; within 1e-5 in fp32, TESTING T8.10). It was added because a fast sine loses accuracy on large arguments. It changes nothing measurable in the check.
+
+**Where the audio changes** (diagnosis, not checks):
+
+- Piece by piece (`results/locked/trt-split-mix.json`, `inference/split_mix.py`; each piece on the CPU provider or in its TensorRT session): with the three pieces on the CPU provider, the audio equals the reference (log-mel distance 0). With TensorRT for `encoder` and `align` and the CPU for `decoder`, the distance is 0.318 / 0.402 / 0.400 dB, inside the limit. With TensorRT for `decoder` alone, it is 2.826 / 2.806 / 2.820 dB. The change comes from the decoder engine.
+- Inside the decoder (`results/locked/trt-split-decoder-values.json`, `inference/split_values.py`). The decoder piece gets 14 stage tensors as extra outputs, and the CPU provider and a TensorRT engine of that graph get the same inputs (first sentence of each text). Relative RMS differences: 2.0e-7 to 2.1e-7 at the prosody LSTM, about 1.0e-6 in the F0 branch, 5.9e-6 to 6.1e-6 for F0 at the sample rate. Then 2.1 to 2.5 % for the harmonic source's sines, 1.1 to 2.8 % after its linear layer and tanh, and 1.0 to 2.6 % for its STFT. The decoder's own path stays at 1.9e-4 to 2.3e-4 (the last decoder block and the first up-sampling). After the harmonic branch joins (the second up-sampling) the difference is 7.3 to 7.5 %, then 6.0 to 6.2 % at `conv_post`, 36 to 38 % for the magnitude after `Exp`, and 34.6 to 35.4 % for the waveform.
+- So the first clear divergence is the harmonic source: its sines differ by about 2 % while the F0 they are made from agrees to about 6e-6. Since reducing the sine's argument did not change the result, the likely place is the argument itself: a running sum (`CumSum`) of the F0, scaled by 2π and by the up-sampling factor. It grows to large values, where a different order of additions changes it. That is not tested: the `CumSum` output and the sine's input were not among the compared tensors, and it was not checked whether TensorRT kept the rewrite as written.
+- The raw arctangent of the source's STFT differs much more (relative RMS 0.97 to 1.00). No bin of that STFT is exactly zero, and the difference is larger in weak bins. But the raw arctangent jumps by π where the real part changes sign, and the graph corrects that afterwards, so this figure overstates the difference in the phase the generator receives. That corrected phase was not compared.
+- Why ONNX Runtime's CUDA provider does not show the same change was not examined (its 182 CPU nodes are counted but not named).
+
+**Times, for the record and not a comparison** (the clocks locked at 810 MHz and 6251 MHz; in the three traces `results/locked/gpu-trace-inference.json`, `-2.json` and `-3.json`, every sample is at those clocks and none is throttled; `long` text, medians of 10 passes):
+
+| Provider | Time to first audio (ms) | RTF | Audio s per wall s | $ per audio hour | Rule C | File |
+|---|---|---|---|---|---|---|
+| `cpu` | 1420.1 | 0.3799 | 2.63 | 0.3058 | reference | `results/locked/inference-cpu.json` |
+| `cuda` | 160.5 | 0.0384 | 26.06 | 0.0309 | passes | `results/locked/inference-cuda.json` |
+| `trt-split` | 53.9 | 0.0147 | 67.91 | 0.0119 | fails | `results/locked/inference-trt-split.json` |
+| `trt-split-fp32` | 74.1 | 0.0193 | 51.72 | 0.0156 | fails | `results/locked/inference-trt-split-fp32.json` |
+| `trt-split-sin` | 53.8 | 0.0147 | 68.15 | 0.0118 | fails | `results/locked/inference-trt-split-sin.json` |
+
+- The TensorRT rows are the speed of audio that fails the check. The README's locked table shows them as `[X]`.
+- `cuda` with the clocks locked is within 1 % of its unlocked run of 2026-12-02/03 (160.5 against 159.5 ms, 26.06 against 26.28 audio s per wall s, `results/inference-cuda.json`): its time is not set by the GPU's clock.
+- Cold start: 94.38 s for `trt-split`, which builds three engines, and 1.10 s for the `cuda` session.
+
+**Not done in the box:** comparing the sine's argument and the corrected phase between the CPU and TensorRT; a fix for the harmonic source, for example the source on the CPU provider with the rest of the decoder in TensorRT, which would need its own amendment; TensorRT called directly for the pieces; TensorRT 11; fp16.
+
+**Reproduce** (GPU host, clocks locked as SPEC 6, `CK_GIT` the Mac commit, the TensorRT libraries on the library path):
+
+```sh
+uv sync --group dev --group gpu --group trt --group inference
+export LD_LIBRARY_PATH=$PWD/.venv/lib/python3.12/site-packages/tensorrt_libs:$LD_LIBRARY_PATH
+flock /tmp/gpu-timing.lock uv run --group inference --group trt python -m inference.trt_probe all --out results/locked/trt-kokoro-probe.json
+scripts/gpu_trace.sh results/locked/gpu-trace-inference.csv bash -c "flock /tmp/gpu-timing.lock uv run --group inference --group trt python -m inference.run --provider cpu --out results/locked/inference-cpu.json && flock /tmp/gpu-timing.lock uv run --group inference --group trt python -m inference.run --provider cuda --out results/locked/inference-cuda.json && flock /tmp/gpu-timing.lock uv run --group inference --group trt python -m inference.run --provider trt-split --out results/locked/inference-trt-split.json"
+scripts/gpu_trace.sh results/locked/gpu-trace-inference-2.csv flock /tmp/gpu-timing.lock uv run --group inference --group trt python -m inference.run --provider trt-split-fp32 --out results/locked/inference-trt-split-fp32.json
+scripts/gpu_trace.sh results/locked/gpu-trace-inference-3.csv flock /tmp/gpu-timing.lock uv run --group inference --group trt python -m inference.run --provider trt-split-sin --out results/locked/inference-trt-split-sin.json
+# rule C in its own environment: faster-whisper's CPU onnxruntime would replace onnxruntime-gpu
+UV_PROJECT_ENVIRONMENT=.venv-asr uv run --group inference --group asr python -m inference.check_c gpu --runs results/locked --out results/locked/inference-check-c.json
+flock /tmp/gpu-timing.lock uv run --group inference --group trt python -m inference.split_mix --out results/locked/trt-split-mix.json
+flock /tmp/gpu-timing.lock uv run --group inference --group trt python -m inference.split_values --out results/locked/trt-split-decoder-values.json
+```
+
+The kernel lists come from `nsys profile --trace=cuda` around three calls of the first sentence of `short` on each variant's cached engines (the script is in LOG), then `nsys stats --report cuda_gpu_kern_sum --format csv`.
 
 ## Things to know when reading the setup
 
