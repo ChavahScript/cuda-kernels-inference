@@ -100,6 +100,37 @@ Box: the SPEC says 60 minutes, the brief for this build said 45; the work took r
 - Tried without effect: builder optimisation level 0, 1 and the default; both TensorRT versions; a shape-annotated copy of the model (`onnx.shape_inference` with data propagation; `onnxruntime.tools.symbolic_shape_infer` itself crashes on this graph); excluding operator types (`STFT`, `LSTM`, `NonZero`, `ScatterND`, `CumSum`, `Range`) from the TensorRT provider, which splits the graph into pieces that fail to parse ("has no shape specified", and a parse error at a `Gather` node).
 - Not tried: rewriting the model graph for TensorRT, TensorRT 11 (the provider links version 10), or another ONNX Runtime build. All three are outside the time box and the SPEC.
 - A silent fallback was found and removed on the way: ONNX Runtime's Python `run()` catches a failing provider, switches the session to CUDA and CPU, retries once, and `get_providers()` after that is not what the first call reported. A first TensorRT attempt therefore produced CUDA numbers (identical SNR, 12.26 dB, to the `cuda` run) labelled as TensorRT. `inference/run.py` now calls `session.disable_fallback()` and fails if the provider list changes during the run. The `cuda` and `cuda-fp32` files in `results/` were produced after that change.
+- Kokoro on TensorRT is still not completed. On 2026-12-07 the same TensorRT version ran directly, without ONNX Runtime, on a transformer block: next section.
+
+## TensorRT on a transformer block (2026-12-07, SPEC 15)
+
+[SPEC 15](SPEC.md#15-transformer-block-tensorrt-pytorch-and-this-repositorys-kernels) defines the block, the checks and the timing. Results: `results/locked/trt-block-build.json` (the engines) and `results/locked/trt-block.json` (checks, kernels and times), with the clocks locked at 810 MHz and 6251 MHz (trace `results/locked/gpu-trace-trt-block.json`: every sample at those clocks, none throttled).
+
+**What was reused and what changed.**
+
+- The same TensorRT build as the Kokoro attempt: 10.16.1.11 for CUDA 13. The libs wheel that uv had built from PyPI's stub package on 2026-12-02 is the file NVIDIA's index serves (SHA-256 `91142c8a…`, the hash in `uv.lock`), so the `trt` dependency group pins that wheel from NVIDIA's index, and the bindings 10.16.1.11 from PyPI. They install the module as `tensorrt_bindings`; the name `tensorrt` comes from the meta-package `tensorrt-cu13`, an sdist, which is not needed. Also in the group: `onnx` 1.23.2 and `onnxscript` 0.7.2 (versions in `meta` of both files). With torch 2.11.0+cu128 in the same process: `libnvinfer.so.10` links the CUDA runtime statically (it needs no `libcudart`), so TensorRT's CUDA 13 build and PyTorch's CUDA 12.8 runtime share the GPU's buffers and streams.
+- TensorRT is called directly (ONNX parser, builder, runtime), not as an ONNX Runtime provider. This path has no fallback: what TensorRT cannot parse or build is an error. Both graphs (`torch.onnx.export`, dynamo exporter, opset 18) parsed with no error and built with no TensorRT warning (`parser_errors`, `log` in the build file): 133 network layers became 9 engine layers in 29.415 s for the block, 2.358 s for the attention.
+- Every row lists the CUDA kernels of one of its calls (`kernels`, from the PyTorch profiler), so a TensorRT time cannot come from PyTorch code; a planted bug that does exactly that is caught by this check (TESTING 11, `results/planted.txt`).
+
+**Result: neither engine passes its output check, so TensorRT has no valid number.**
+
+- Block engine, on the benchmark input: largest error against the fp64 key 8.517e-3 and RMS error 1.404e-3; PyTorch's fp16 run, the control, 4.526e-3 and 5.163e-4. The rule fixed before the run allows twice the control: the largest error passes (limit 9.05e-3), the RMS error does not (2.72 times). The control itself is within its bounds. (`accuracy` in `trt-block.json`.)
+- Why, from the engine's own kernels: TensorRT fused the first MLP GEMM with the GELU, and that kernel is `sm80_xmma_gemm_f16f16_f16f16_f16_…_fused`, which accumulates in fp16; its other three GEMMs are `…f16f16_f16f32_f32…` (fp32 accumulation), as are all of PyTorch's. SPEC 15 estimated about 3e-3 of RMS error for fp16 accumulation over K = 8192; this GEMM has K = 1024, which gives less. TensorRT 10.16 has no setting for the accumulation type of an fp16 product, so the strongly typed fp16 graph leaves the choice to TensorRT.
+- Attention engine, on the block's q, k, v: largest error 9.396e-3, outside section 5's `3e-3 + 3e-3·|ref|`; PyTorch's FlashAttention and the repository's fused kernel have 9.593e-4 on the same inputs and pass. TensorRT's fused attention kernel (`_gemm_mha_v2`) does not say in its name what it computes in fp16; that was not examined further.
+- Speed, for the record and not as a valid comparison: the block engine took 10.930 ms per call against 11.481 ms for PyTorch eager (105.04 % of PyTorch's speed), the attention engine 2.510 ms against 1.871 ms for FlashAttention (74.54 %). In one profiled call TensorRT's block ran 9 kernels: its fused first-MLP-GEMM-and-GELU kernel took 3.455 ms, where PyTorch spends 1.109 ms on the GELU kernel alone besides the GEMM; its attention kernel 2.039 ms against FlashAttention's 1.868 ms; and it spends 0.366 ms rearranging q, k and v into heads, which PyTorch's FlashAttention reads in place. The attention engine adds three layout copies around its attention kernel (0.510 ms in one call).
+- What this does not show: a TensorRT engine with fp32 accumulation everywhere. The only way to ask for it in a strongly typed graph is to write the products in fp32 (casts in the graph), which changes the weights' storage and the kernels; it was not built, because SPEC 15 fixed the export before the run and a second design needs its own specification (PLAN, Not done).
+
+**The parts on this repository's kernels** (same tensors, `pct_torch` in `trt-block.json`): the fused attention at 3.0567 TFLOP/s, 8.32 % of FlashAttention's speed (CUDA cores only, PLAN); GEMM v4 at 63.52 % (QKV), 61.01 % (output projection), 67.45 % (first MLP GEMM) and 51.38 % (second MLP GEMM, K = 8192) of cuBLAS with the same fp32 output; LayerNorm at 68.2 % of PyTorch's (an L2-resident call, not a bandwidth). cuBLAS with fp16 output, as the block uses it, runs at 95.89 to 102.9 % of cuBLAS with fp32 output on these shapes.
+
+**Reproduce** (GPU host, clocks locked as SPEC 6, `CK_GIT` the Mac commit):
+
+```sh
+uv sync --group dev --group gpu --group trt
+flock /tmp/gpu-timing.lock uv run --group gpu --group trt python bench/trt_block.py build --out results/locked/trt-block-build.json
+scripts/gpu_trace.sh results/locked/gpu-trace-trt-block.csv flock /tmp/gpu-timing.lock uv run --group gpu --group trt python bench/trt_block.py run --out results/locked/trt-block.json
+python3 scripts/gpu_trace.py summary results/locked/gpu-trace-trt-block.csv --out results/locked/gpu-trace-trt-block.json
+uv run --group gpu --group trt pytest -q tests/py/test_trt_block.py   # T13.5 and T13.6 fail: the finding above
+```
 
 ## Things to know when reading the setup
 

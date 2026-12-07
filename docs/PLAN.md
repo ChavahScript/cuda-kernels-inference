@@ -76,6 +76,19 @@ Run log: [LOG.md](../LOG.md), "Long-row softmax".
 - [x] README rows
 - [ ] an unlocked run of the same benchmarks (the clocks stay locked until the step that resets them)
 
+## M9. TensorRT on a transformer block (SPEC 15)
+
+Run log: [LOG.md](../LOG.md), "TensorRT on a transformer block".
+
+- [x] SPEC 15 and TESTING 13 written before the code; the tests fail against a stub (53e0c0d)
+- [x] `trt` dependency group: TensorRT 10.16.1.11 for CUDA 13, `onnx`, `onnxscript` (4197bd6)
+- [x] `bench/trt_block.py`: the block, its ONNX export, both engines, the checks and the timing (23bb8ab, with fixes 30c2210 and 45c6979 before the timed run)
+- [x] both engines built with no parser error — `results/locked/trt-block-build.json`
+- [ ] TESTING 13 passes on the L4: T13.5 and T13.6 fail. The block engine's RMS error is 2.72 times PyTorch's fp16 error (limit 2), and the attention engine is outside SPEC 5's tolerance (`results/locked/trt-block.json`), so the TensorRT rows are written with `checked: false`, as SPEC 15's stop line says
+- [x] all rows timed under the locked clock with their trace — `results/locked/trt-block.json`, `gpu-trace-trt-block.json` (T7.4, T7.7, T13.7)
+- [x] the three planted bugs of TESTING 11 for the block caught — `results/planted.txt`
+- [x] README table and section, INFERENCE notes
+
 ## Not done
 
 Out of scope from the start, so that what is built is right:
@@ -91,3 +104,5 @@ Out of scope from the start, so that what is built is right:
 - Any comparison with other GPUs; all numbers are from one L4.
 - The one-block softmax of SPEC 2 is unchanged and still reads a long row three times (slow at 2048x32768 fp32, `results/softmax.json`); long rows go to the split-row kernel of SPEC 14 instead.
 - Long-row softmax (SPEC 14): 16-byte vector loads, a profile of why its fp16 rows stay below the copy bandwidth at 810 MHz, and a group size for GPUs whose L2 is not 48 MiB.
+- Transformer block (SPEC 15): a TensorRT engine with fp32 accumulation forced through the graph's types, which would need its own specification because SPEC 15 fixed the export before the run; a causal mask; other shapes, batch sizes and sequence lengths; an unlocked run; `torch.compile` and CUDA graphs for PyTorch; TensorRT through ONNX Runtime for the block; INT8 and FP8; TensorRT engines of the GEMMs alone; what TensorRT's fused attention kernel computes in fp16. A whole block on this repository's kernels would need GELU, add, head-transpose and fp32-to-fp16 kernels that it does not have.
+- TensorRT 11 (PyPI listed 11.5.0.63 on 2026-12-07): not tried; SPEC 15 reused 10.16.1.11.
