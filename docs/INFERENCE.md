@@ -35,6 +35,10 @@ uv run --no-project --python 3.13 scripts/results.py --write README.md
 | `inference/run.py` | The timing loop of SPEC 9: session once, 3 untimed passes, 10 timed passes, one model call per sentence. Keeps the waveforms of the first two timed passes in `inference/out/` (git-ignored) for the check. |
 | `inference/check.py` | Determinism of the CPU run, then SNR (rule A) or log-mel distance (rule B) of each GPU provider against the CPU waveform. Pure parts tested in `tests/py/test_inference_check.py`. |
 | `inference/sensitivity.py` | Yardstick for the check: two further CPU runs that differ from the reference only in arithmetic order. |
+| `inference/split.py` | The cut of SPEC 9's amendment of 2026-12-07: the three pieces and their cut tensors, the TensorRT-only session settings and profiles, the sine-argument rewrite, and `SplitSession`, which runs the three sessions as one. |
+| `inference/trt_probe.py` | TensorRT called directly on the whole graph, on prefixes of it (two bisections) and on the pieces, with its verbose log; writes `results/locked/trt-kokoro-probe.json`. |
+| `inference/split_mix.py` | Diagnosis: each piece on the CPU provider or in TensorRT, each mix's audio against the `cpu` audio. |
+| `inference/split_values.py` | Diagnosis: the decoder's stage tensors on the CPU provider and in TensorRT, from the same inputs. |
 
 One sentence is one model call. `inference/run.py` times `session.run` on numpy inputs already prepared, so host-to-device and device-to-host copies are inside the time (SPEC 9). The first call of a text's first sentence is the time to first audio.
 
@@ -157,8 +161,8 @@ uv run --group gpu --group trt pytest -q tests/py/test_trt_block.py   # T13.5 an
 
 TensorRT's audio has the CPU's words and timing (equal sample counts, so equal predicted durations), but its log-mel spectrogram is about 2.8 dB away from the CPU's on average, 6.7 times the limit. So no TensorRT row has a valid number. The variants:
 
-- `trt-split-fp32` builds the engines with `NVIDIA_TF32_OVERRIDE=0`, added to see whether TF32 explains the failure, as `cuda-fp32` was for `cuda`. It does not. The kernels show that TF32 was off: in three profiled calls, 13 of the 125 kernel names of `trt-split` contain `tf32` and none of the 119 of `trt-split-fp32` do (Nsight Systems, `results/locked/nsys-trt-split-kernels.csv` and `nsys-trt-split-fp32-kernels.csv`).
-- `trt-split-sin` reduces the argument of the harmonic source's sine to [-π, π] before the sine (exact in real arithmetic; within 1e-5 in fp32, TESTING T8.10). It was added because a fast sine loses accuracy on large arguments. It changes nothing measurable in the check.
+- `trt-split-fp32` builds the engines with `NVIDIA_TF32_OVERRIDE=0`, added to see whether TF32 explains the failure, as `cuda-fp32` was for `cuda`. It does not: its distances are within 0.012 dB of those of `trt-split`. The kernels show that TF32 was off: in three profiled calls, 13 of the 125 kernel names of `trt-split` contain `tf32` and none of the 119 of `trt-split-fp32` do (Nsight Systems, `results/locked/nsys-trt-split-kernels.csv` and `nsys-trt-split-fp32-kernels.csv`).
+- `trt-split-sin` reduces the argument of the harmonic source's sine to [-π, π] before the sine (exact in real arithmetic; within 1e-5 in fp32, TESTING T8.10). It was added because a fast sine loses accuracy on large arguments. Its distances are within 0.007 dB of those of `trt-split`.
 
 **Where the audio changes** (diagnosis, not checks):
 
