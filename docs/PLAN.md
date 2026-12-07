@@ -74,7 +74,7 @@ Run log: [LOG.md](../LOG.md), "Long-row softmax".
 - [x] sanitizers clean (TESTING 6) and the three planted bugs of TESTING 11 caught — `results/sanitizer.txt`, `results/planted.txt`
 - [x] `results/locked/softmax-long.json` and `softmax-long-torch.json` under the locked clock, with their trace — T7.2–T7.7; DRAM bytes in `results/ncu/dram-softmax-long.json`
 - [x] README rows
-- [ ] an unlocked run of the same benchmarks (the clocks stay locked until the step that resets them)
+- [x] an unlocked run of the same benchmarks: on 2026-12-07 with the `sm_89` build (`results/unlocked-sm89/`, M11). The split kernel goes above 105 % of copy at three shapes there, so T7.2 keeps those rows out of README (Not done)
 
 ## M9. TensorRT on a transformer block (SPEC 15)
 
@@ -103,15 +103,15 @@ Run log: [LOG.md](../LOG.md), "TensorRT for Kokoro, second attempt".
 
 ## M11. The `sm_89` build (SPEC 12, amendment of 2026-12-07)
 
-Every kernel number up to this step came from `compute_75` PTX that the driver compiled at load time (LOG, 2026-12-06). The comparison of the two builds is fixed in SPEC 12 before the `sm_89` build is timed.
+Every kernel number up to this step came from `compute_75` PTX that the driver compiled at load time (LOG, 2026-12-06). The comparison of the two builds is fixed in SPEC 12 before the `sm_89` build is timed. Run log: [LOG.md](../LOG.md), "The sm_89 build".
 
-- [ ] SPEC 12 amendment, T7.8 and T10.4 written before the fix
-- [ ] T10.4 (`test_build_arch`) committed first and failing on the GPU host with the old `CMakeLists.txt`
-- [ ] `CMakeLists.txt` sets the architecture before `project()`; T10.4 passes
-- [ ] with the `sm_89` build: CTest, pytest, sanitizers (TESTING 6) and the planted bugs (TESTING 11) pass as with `compute_75`
-- [ ] unlocked and locked runs of `scripts/bench_all.sh` (`results/unlocked-sm89/`, `results/locked-sm89/`) and the block's parts (`results/locked-sm89/trt-block.json`) — T7.8, T13.7
-- [ ] README tables read the `sm_89` runs; the before-and-after in README, KERNELS and LOG
-- [ ] clocks reset at the end of the step (LOG)
+- [x] SPEC 12 amendment, T7.8 and T10.4 written before the fix (a3630d5)
+- [x] T10.4 (`test_build_arch`) committed first (b1a988b) and failing on the GPU host with the old `CMakeLists.txt`: `sm_75` cubins and PTX in all 17 files
+- [x] `CMakeLists.txt` sets the architecture before `project()` (dd1f90a); T10.4 passes — `results/build-arch.txt`
+- [x] with the `sm_89` build: CTest, pytest, sanitizers (TESTING 6) and the planted bugs (TESTING 11) give the results of the `compute_75` build — `results/tests-cuda.txt`, `tests-python.txt`, `sanitizer.txt`, `planted.txt`
+- [x] unlocked and locked runs of `scripts/bench_all.sh` (`results/unlocked-sm89/`, `results/locked-sm89/`) and the block's parts (`results/locked-sm89/trt-block.json`) — T7.8, T13.7. At 810 MHz no kernel changed by more than the drift of the reference rows
+- [x] README tables read the `sm_89` runs, and a row that fails T7.2 is shown as `[X]`; the before-and-after in README, KERNELS, INFERENCE and LOG
+- [x] clocks reset at the end of the step (LOG)
 
 ## Not done
 
@@ -130,3 +130,6 @@ Out of scope from the start, so that what is built is right:
 - Long-row softmax (SPEC 14): 16-byte vector loads, a profile of why its fp16 rows stay below the copy bandwidth at 810 MHz, and a group size for GPUs whose L2 is not 48 MiB.
 - Transformer block (SPEC 15): a TensorRT engine with fp32 accumulation forced through the graph's types, which would need its own specification because SPEC 15 fixed the export before the run; a causal mask; other shapes, batch sizes and sequence lengths; an unlocked run; `torch.compile` and CUDA graphs for PyTorch; TensorRT through ONNX Runtime for the block; INT8 and FP8; TensorRT engines of the GEMMs alone; what TensorRT's fused attention kernel computes in fp16. A whole block on this repository's kernels would need GELU, add, head-transpose and fp32-to-fp16 kernels that it does not have.
 - TensorRT 11 (PyPI listed 11.5.0.63 on 2026-12-07): not tried; SPEC 15 reused 10.16.1.11.
+- Long-row softmax with unlocked clocks: why the split kernel runs at 105.76 to 107.66 % of copy at three shapes (`results/unlocked-sm89/softmax-long.json`), above T7.2's 105 % and below the read kernel. Not examined: Nsight Compute's DRAM counters at the unlocked clock, and a copy kernel that reads and then writes a 12 MiB group, like the split kernel, as a second reference. Until then README does not show those rows.
+- Nsight Compute profiles (SPEC 8, `results/ncu/`) of the `sm_89` build: the committed ones are from the `compute_75` build, T4.5 (v4 uses tensor cores) included.
+- T10.4 in CI: the `cuda-build` job compiles but runs no CTest, so the architecture is checked on the GPU host only.
