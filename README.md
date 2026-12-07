@@ -40,6 +40,10 @@ One NVIDIA L4 (24 GB), CUDA 13. Kernel rows: graphics clock locked at 810 MHz an
 | Reduction fp32, n = 2^28 | 250.1 GB/s | 109.5 % of copy | 0.31 % | 250.6 GB/s | 108.7 % of copy | 0.29 % | `reduction.json` |
 | Softmax fp32, 8192 x 4096 | 236.0 GB/s | 103.3 % of copy | 0.18 % | 239.4 GB/s | 103.8 % of copy | 0.36 % | `softmax.json` |
 | Softmax fp16, 8192 x 4096 | 202.3 GB/s | 88.6 % of copy | 0.31 % | 232.0 GB/s | 100.6 % of copy | 0.35 % | `softmax.json` |
+| Softmax fp32, 64 x 1048576, rows split across blocks | 229.4 GB/s | 100.5 % of copy | 0.09 % | [X] GB/s | [X] % of copy | [X] % | `softmax-long.json` |
+| Softmax fp16, 64 x 1048576, rows split across blocks | 196.8 GB/s | 86.2 % of copy | 0.15 % | [X] GB/s | [X] % of copy | [X] % | `softmax-long.json` |
+| Softmax fp32, 64 x 1048576, PyTorch | 112.9 GB/s | 49.4 % of copy | 0.49 % | [X] GB/s | [X] % of copy | [X] % | `softmax-long-torch.json` |
+| Softmax fp16, 64 x 1048576, PyTorch | 105.1 GB/s | 46.0 % of copy | 0.36 % | [X] GB/s | [X] % of copy | [X] % | `softmax-long-torch.json` |
 | LayerNorm fp32, 8192 x 4096 | 237.9 GB/s | 104.2 % of copy | 0.36 % | 239.4 GB/s | 103.8 % of copy | 0.54 % | `layernorm.json` |
 | LayerNorm fp16, 8192 x 4096 | 203.6 GB/s | 89.2 % of copy | 0.31 % | 232.4 GB/s | 100.8 % of copy | 0.35 % | `layernorm.json` |
 | GEMM v1 naive, 4096^3, fp16 in, fp32 out | 0.74 TFLOP/s | 1.7 % of cuBLAS | 0.01 % | 1.42 TFLOP/s | 2.9 % of cuBLAS | 0.89 % | `gemm.json` |

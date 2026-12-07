@@ -108,6 +108,26 @@ LINES: list[Line] = [
         dtype="f16",
         shape="8192x4096",
     ),
+    # SPEC 14: long rows, split across blocks, and PyTorch's softmax at the same shape.
+    *[
+        _kernel_line(
+            f"Softmax {name}, 64 x 1048576, {who}",
+            file,
+            "GB/s",
+            "gbps",
+            "pct_copy",
+            "% of copy",
+            kernel="softmax",
+            version=version,
+            dtype=dtype,
+            shape="64x1048576",
+        )
+        for version, who, file in [
+            ("split_rows", "rows split across blocks", "softmax-long.json"),
+            ("torch_softmax", "PyTorch", "softmax-long-torch.json"),
+        ]
+        for dtype, name in [("f32", "fp32"), ("f16", "fp16")]
+    ],
     _kernel_line(
         "LayerNorm fp32, 8192 x 4096",
         "layernorm.json",
