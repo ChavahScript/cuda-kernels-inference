@@ -98,6 +98,32 @@ def phase_split_by_ratio(stft_ref: np.ndarray, phase_ref: np.ndarray, phase_test
     }
 
 
+def phase_split_by_magnitude(stft_ref, phase_ref, phase_test, fractions=(1e-1, 1e-3, 1e-5)):
+    """Phase difference over the bins whose CPU STFT magnitude is at least a fraction of the
+    largest magnitude, and over the others, for each fraction."""
+    real, imag = stft_ref[..., 0].astype(np.float64), stft_ref[..., 1].astype(np.float64)
+    magnitude = np.sqrt(real**2 + imag**2).transpose(0, 2, 1)  # [1, bins, frames]
+    diff = np.abs(phase_test.astype(np.float64) - phase_ref.astype(np.float64))
+    groups = []
+    for fraction in fractions:
+        strong = magnitude >= fraction * magnitude.max()
+        groups.append(
+            {
+                "fraction": fraction,
+                "bins_at_or_above": int(strong.sum()),
+                "max_abs_at_or_above": float(diff[strong].max()) if strong.any() else 0.0,
+                "max_abs_below": float(diff[~strong].max()) if (~strong).any() else 0.0,
+                "rms_at_or_above": float(np.sqrt(np.mean(diff[strong] ** 2)))
+                if strong.any()
+                else 0.0,
+                "rms_below": float(np.sqrt(np.mean(diff[~strong] ** 2)))
+                if (~strong).any()
+                else 0.0,
+            }
+        )
+    return groups
+
+
 def decoder_with_outputs(src: Path, dst: Path) -> list[str]:
     """Copy of the decoder piece with TENSORS as extra outputs; returns the names it found."""
     import onnx
@@ -172,6 +198,9 @@ def main(argv: list[str] | None = None) -> int:
                 {"text": item["id"], "phase_split": phase_split(ref[STFT], ref[PHASE], got[PHASE])}
             )
             rows[-1]["phase_by_ratio"] = phase_split_by_ratio(ref[STFT], ref[PHASE], got[PHASE])
+            rows[-1]["phase_by_magnitude"] = phase_split_by_magnitude(
+                ref[STFT], ref[PHASE], got[PHASE]
+            )
             rows[-1]["phase_split"]["zero_bins_trt"] = int(np.all(got[STFT] == 0.0, axis=-1).sum())
             print(json.dumps(rows[-1]), flush=True)
     result = {
