@@ -2,8 +2,10 @@
 
 `results/unlocked/` and `results/locked/` (SPEC 6, amendment of 2026-12-06) are read as committed.
 T7.4: clocks, temperature, power and the clock-event counters before and after every run.
-T7.7: quartiles in every row, in order; in the locked run no clock-event counter grew and the
-trace of the whole run has no throttled sample (step 4 of the amendment).
+T7.7: quartiles in every row, in order; in the locked run the trace of the whole run has no
+throttled sample and one SM clock while busy, and every benchmark started and ended at that clock
+(steps 3 and 4 of the amendment, as corrected: the clock-event counters are not a measure of
+throttling below a locked clock).
 """
 
 from __future__ import annotations
@@ -54,17 +56,25 @@ def test_rows_carry_ordered_quartiles(run, name):
         assert values == sorted(values), f"{run}/{name}: {row}"
 
 
-@pytest.mark.parametrize("name", KERNEL_FILES)
-def test_locked_run_was_not_throttled(name):
-    """T7.7: no clock-event counter grew during any locked benchmark."""
-    meta = _load("locked", f"{name}.json")["meta"]
-    assert meta["clock_events_before"] == meta["clock_events_after"], name
+def _sm_and_mem_mhz(clocks: str) -> tuple[int, int]:
+    """'1545 MHz, 6251 MHz, 47.56, 24.10 W' -> (1545, 6251)."""
+    sm, mem = (int(cell.split()[0]) for cell in clocks.split(",")[:2])
+    return sm, mem
 
 
 def test_locked_trace_has_no_throttled_sample():
     """T7.7: the 500 ms trace of the whole locked run: no throttle reason, one busy SM clock."""
     s = _load("locked", "gpu-trace.json")
     assert s["throttled_samples"] == 0
-    assert all(v == 0 for v in s["counter_growth_s"].values()), s["counter_growth_s"]
     assert s["sm_mhz_busy"]["samples"] > 0
     assert s["sm_mhz_busy"]["min"] == s["sm_mhz_busy"]["max"]
+    assert s["mem_mhz"] == {"min": 6251, "max": 6251}
+
+
+@pytest.mark.parametrize("name", KERNEL_FILES)
+def test_locked_benchmarks_start_and_end_at_the_locked_clock(name):
+    """T7.7: clocks_before and clocks_after of every locked benchmark read the locked clocks."""
+    locked_sm = _load("locked", "gpu-trace.json")["sm_mhz_busy"]["max"]
+    meta = _load("locked", f"{name}.json")["meta"]
+    for key in ("clocks_before", "clocks_after"):
+        assert _sm_and_mem_mhz(meta[key]) == (locked_sm, 6251), f"{name}: {key} = {meta[key]}"
