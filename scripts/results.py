@@ -4,7 +4,9 @@
     uv run --no-project --python 3.13 scripts/results.py --check README.md
 
 The table sits between BEGIN and END below. A value whose file or row is missing is [X].
-Standard library only, so it runs anywhere without the GPU packages.
+Kernel rows: clocks locked (results/locked/) and unlocked (results/unlocked/), each with its
+spread, the interquartile range of the timed calls as % of their median (SPEC 6, 11). Inference
+rows: results/. Standard library only, so it runs anywhere without the GPU packages.
 """
 
 from __future__ import annotations
@@ -19,6 +21,8 @@ BEGIN = "<!-- results:begin -->"
 END = "<!-- results:end -->"
 MISSING = "[X]"
 ROOT = Path(__file__).resolve().parent.parent
+# Kernel runs of SPEC 6 (amendment of 2026-12-06), in the order of the table's column groups.
+KERNEL_RUNS = ("locked", "unlocked")
 
 
 @dataclass(frozen=True)
@@ -192,22 +196,40 @@ def _load(results: Path, name: str) -> dict | None:
     return json.loads(path.read_text())
 
 
-def lookup(results: Path, cell: Cell, cache: dict[str, dict | None]) -> str:
-    """Formatted value of `cell`, or [X] if the file, row or field is missing."""
+def _is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _row(results: Path, cell: Cell, cache: dict[str, dict | None]) -> dict | None:
+    """The first row of `cell.file` whose keys equal `cell.match`; None if missing or unchecked."""
     if cell.file not in cache:
         cache[cell.file] = _load(results, cell.file)
     data = cache[cell.file]
     if not data:
-        return MISSING
+        return None
     for row in data.get("rows", []):
         if all(row.get(k) == v for k, v in cell.match):
-            if row.get("checked") is False:
-                return MISSING  # TESTING T7.3: unchecked rows are not shown
-            value = row.get(cell.field)
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
-                return format(value, cell.fmt)
-            return MISSING
-    return MISSING
+            # TESTING T7.3: unchecked rows are not shown
+            return None if row.get("checked") is False else row
+    return None
+
+
+def lookup(results: Path, cell: Cell, cache: dict[str, dict | None]) -> str:
+    """Formatted value of `cell`, or [X] if the file, row or field is missing."""
+    row = _row(results, cell, cache)
+    value = None if row is None else row.get(cell.field)
+    return format(value, cell.fmt) if _is_number(value) else MISSING
+
+
+def spread(results: Path, cell: Cell, cache: dict[str, dict | None]) -> str:
+    """Interquartile range of the row's timed calls as % of their median (SPEC 6), or [X]."""
+    row = _row(results, cell, cache)
+    if row is None:
+        return MISSING
+    p25, p75, median = (row.get(key) for key in ("p25_ms", "p75_ms", "median_ms"))
+    if not (_is_number(p25) and _is_number(p75) and _is_number(median)) or median <= 0:
+        return MISSING
+    return format(100.0 * (p75 - p25) / median, ".2f")
 
 
 def _validity(results: Path, provider: str, cache: dict[str, dict | None]) -> str:
@@ -235,17 +257,28 @@ def _validity(results: Path, provider: str, cache: dict[str, dict | None]) -> st
     return verdict
 
 
+def _kernel_cells(results: Path, line: Line, cache: dict[str, dict | None]) -> list[str]:
+    """Value, relative figure and spread of one kernel line in one run directory."""
+    value = f"{lookup(results, line.value, cache)} {line.unit}"
+    rel = ""
+    if line.relative is not None:
+        rel = f"{lookup(results, line.relative, cache)} {line.relative_name}"
+    return [value, rel, f"{spread(results, line.value, cache)} %"]
+
+
 def build_table(results: Path) -> str:
-    cache: dict[str, dict | None] = {}
-    out = ["| Kernel | Value | Relative | Results file |", "|---|---|---|---|"]
+    caches: dict[str, dict[str, dict | None]] = {run: {} for run in KERNEL_RUNS}
+    out = [
+        "| Kernel | Clocks locked | Relative | IQR | Clocks unlocked | Relative | IQR | File |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
     for line in LINES:
-        value = lookup(results, line.value, cache)
-        rel = ""
-        if line.relative is not None:
-            r = lookup(results, line.relative, cache)
-            rel = f"{r} {line.relative_name}"
-        out.append(f"| {line.label} | {value} {line.unit} | {rel} | `results/{line.value.file}` |")
+        cells = [
+            cell for run in KERNEL_RUNS for cell in _kernel_cells(results / run, line, caches[run])
+        ]
+        out.append(f"| {line.label} | {' | '.join(cells)} | `{line.value.file}` |")
     out.append("")
+    cache: dict[str, dict | None] = {}
     header = " | ".join(name for _, name, _ in INFERENCE_FIELDS)
     out.append(f"| Kokoro-82M, `long` text | {header} | Output check | Results file |")
     out.append("|---" * (len(INFERENCE_FIELDS) + 3) + "|")
