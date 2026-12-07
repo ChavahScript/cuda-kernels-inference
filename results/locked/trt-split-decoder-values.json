@@ -1,0 +1,652 @@
+{
+  "meta": {
+    "command": "python -m inference.split_values --out results/locked/trt-split-decoder-values.json",
+    "git": "2c833be",
+    "date": "2026-12-07T06:42:24Z",
+    "ort_version": "1.32.0",
+    "decoder_sha256": "d3e3e01f415d1afea66077c96300722b523f42cb270fc46f2f1aa84792f89b38",
+    "providers": {
+      "cpu": [
+        "CPUExecutionProvider"
+      ],
+      "trt": [
+        "TensorrtExecutionProvider",
+        "CPUExecutionProvider"
+      ]
+    },
+    "missing": [],
+    "clocks": "810 MHz, 6251 MHz, 36.91, 21.56 W"
+  },
+  "rows": [
+    {
+      "text": "short",
+      "tensor": "/encoder/shared/LSTM_output_0",
+      "shape": [
+        147,
+        2,
+        1,
+        256
+      ],
+      "relative_rms": 2.0157859290764515e-07,
+      "max_abs": 1.4640390872955322e-06
+    },
+    {
+      "text": "short",
+      "tensor": "/encoder/F0.1/pool/ConvTranspose_output_0",
+      "shape": [
+        1,
+        512,
+        294
+      ],
+      "relative_rms": 1.0220846243840497e-06,
+      "max_abs": 6.079673767089844e-06
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/f0_upsamp/Resize_output_0",
+      "shape": [
+        1,
+        1,
+        88200
+      ],
+      "relative_rms": 5.869415315677145e-06,
+      "max_abs": 0.003509521484375
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/m_source/l_sin_gen/Sin_output_0",
+      "shape": [
+        1,
+        88200,
+        9
+      ],
+      "relative_rms": 0.02079774854914719,
+      "max_abs": 0.1434137225151062
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/m_source/l_tanh/Tanh_output_0",
+      "shape": [
+        1,
+        88200,
+        1
+      ],
+      "relative_rms": 0.010696680793264341,
+      "max_abs": 0.0030172858387231827
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/STFT_output_0",
+      "shape": [
+        1,
+        17641,
+        11,
+        2
+      ],
+      "relative_rms": 0.01026121205603821,
+      "max_abs": 0.01886294037103653
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/Atan_output_0",
+      "shape": [
+        1,
+        11,
+        17641
+      ],
+      "relative_rms": 0.9659887268212801,
+      "max_abs": 3.1409850120544434
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/decode.3/Add_output_0",
+      "shape": [
+        1,
+        512,
+        294
+      ],
+      "relative_rms": 0.00022726797033476058,
+      "max_abs": 0.07671356201171875
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/ups.0/ConvTranspose_output_0",
+      "shape": [
+        1,
+        256,
+        2940
+      ],
+      "relative_rms": 0.00020160681467061082,
+      "max_abs": 0.0038080215454101562
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/ups.1/ConvTranspose_output_0",
+      "shape": [
+        1,
+        128,
+        17640
+      ],
+      "relative_rms": 0.07492684490783039,
+      "max_abs": 0.3625526428222656
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/conv_post/Conv_output_0",
+      "shape": [
+        1,
+        22,
+        17641
+      ],
+      "relative_rms": 0.06189256687577634,
+      "max_abs": 2.1375389099121094
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/Exp_output_0",
+      "shape": [
+        1,
+        11,
+        17641
+      ],
+      "relative_rms": 0.37688316384155335,
+      "max_abs": 8.323369979858398
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/istft/stft/ConvTranspose_output_0",
+      "shape": [
+        1,
+        1,
+        88220
+      ],
+      "relative_rms": 0.3539560520596552,
+      "max_abs": 0.06435112655162811
+    },
+    {
+      "text": "short",
+      "tensor": "/decoder/decoder/generator/istft/stft/ScatterND_output_0",
+      "shape": [
+        1,
+        88220
+      ],
+      "relative_rms": 0.35395605205976116,
+      "max_abs": 0.06435112655162811
+    },
+    {
+      "text": "short",
+      "tensor": "waveform",
+      "shape": [
+        1,
+        88200
+      ],
+      "relative_rms": 0.3539560520598114,
+      "max_abs": 0.25740450620651245
+    },
+    {
+      "text": "short",
+      "phase_split": {
+        "bins": 194051,
+        "zero_bins": 0,
+        "max_abs_zero": 0.0,
+        "max_abs_nonzero": 3.140984892845154,
+        "relative_rms_nonzero": 0.9659887268212801,
+        "zero_bins_trt": 0
+      },
+      "phase_by_ratio": {
+        "bins": 194051,
+        "bins_ratio_above_1": 84720,
+        "max_abs_ratio_at_most_1": 2.33973890542984,
+        "max_abs_ratio_above_1": 3.140984892845154,
+        "relative_rms_ratio_at_most_1": 1.1512284380810969,
+        "relative_rms_ratio_above_1": 0.941415677162657
+      },
+      "phase_by_magnitude": [
+        {
+          "fraction": 0.1,
+          "bins_at_or_above": 41062,
+          "max_abs_at_or_above": 3.1407679319381714,
+          "max_abs_below": 3.140984892845154,
+          "rms_at_or_above": 0.1146992612257212,
+          "rms_below": 0.9087094433619219
+        },
+        {
+          "fraction": 0.001,
+          "bins_at_or_above": 83039,
+          "max_abs_at_or_above": 3.140984892845154,
+          "max_abs_below": 3.132767677307129,
+          "rms_at_or_above": 0.3524133772196164,
+          "rms_below": 1.024676032160256
+        },
+        {
+          "fraction": 1e-05,
+          "bins_at_or_above": 147824,
+          "max_abs_at_or_above": 3.140984892845154,
+          "max_abs_below": 2.9330238103866577,
+          "rms_at_or_above": 0.7447437793019845,
+          "rms_below": 0.9853417737019226
+        }
+      ]
+    },
+    {
+      "text": "medium",
+      "tensor": "/encoder/shared/LSTM_output_0",
+      "shape": [
+        154,
+        2,
+        1,
+        256
+      ],
+      "relative_rms": 2.0584035282560542e-07,
+      "max_abs": 2.16066837310791e-06
+    },
+    {
+      "text": "medium",
+      "tensor": "/encoder/F0.1/pool/ConvTranspose_output_0",
+      "shape": [
+        1,
+        512,
+        308
+      ],
+      "relative_rms": 1.0080335759684285e-06,
+      "max_abs": 4.9173831939697266e-06
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/f0_upsamp/Resize_output_0",
+      "shape": [
+        1,
+        1,
+        92400
+      ],
+      "relative_rms": 6.140631166207616e-06,
+      "max_abs": 0.003662109375
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/m_source/l_sin_gen/Sin_output_0",
+      "shape": [
+        1,
+        92400,
+        9
+      ],
+      "relative_rms": 0.024563549764398514,
+      "max_abs": 0.09371557086706161
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/m_source/l_tanh/Tanh_output_0",
+      "shape": [
+        1,
+        92400,
+        1
+      ],
+      "relative_rms": 0.022508941924043104,
+      "max_abs": 0.0065439846366643906
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/STFT_output_0",
+      "shape": [
+        1,
+        18481,
+        11,
+        2
+      ],
+      "relative_rms": 0.020745287143825737,
+      "max_abs": 0.042773038148880005
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/Atan_output_0",
+      "shape": [
+        1,
+        11,
+        18481
+      ],
+      "relative_rms": 1.0023836372339414,
+      "max_abs": 3.1401798725128174
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/decode.3/Add_output_0",
+      "shape": [
+        1,
+        512,
+        308
+      ],
+      "relative_rms": 0.00020011401942432593,
+      "max_abs": 0.040782928466796875
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/ups.0/ConvTranspose_output_0",
+      "shape": [
+        1,
+        256,
+        3080
+      ],
+      "relative_rms": 0.00018599379808488528,
+      "max_abs": 0.00363922119140625
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/ups.1/ConvTranspose_output_0",
+      "shape": [
+        1,
+        128,
+        18480
+      ],
+      "relative_rms": 0.07526418082246049,
+      "max_abs": 0.3682246208190918
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/conv_post/Conv_output_0",
+      "shape": [
+        1,
+        22,
+        18481
+      ],
+      "relative_rms": 0.06002981457948303,
+      "max_abs": 1.9672164916992188
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/Exp_output_0",
+      "shape": [
+        1,
+        11,
+        18481
+      ],
+      "relative_rms": 0.38189654003109486,
+      "max_abs": 7.751378059387207
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/istft/stft/ConvTranspose_output_0",
+      "shape": [
+        1,
+        1,
+        92420
+      ],
+      "relative_rms": 0.3460597580807243,
+      "max_abs": 0.07210379093885422
+    },
+    {
+      "text": "medium",
+      "tensor": "/decoder/decoder/generator/istft/stft/ScatterND_output_0",
+      "shape": [
+        1,
+        92420
+      ],
+      "relative_rms": 0.3460597580807761,
+      "max_abs": 0.07210379093885422
+    },
+    {
+      "text": "medium",
+      "tensor": "waveform",
+      "shape": [
+        1,
+        92400
+      ],
+      "relative_rms": 0.34605975808089107,
+      "max_abs": 0.28841516375541687
+    },
+    {
+      "text": "medium",
+      "phase_split": {
+        "bins": 203291,
+        "zero_bins": 0,
+        "max_abs_zero": 0.0,
+        "max_abs_nonzero": 3.1401798725128174,
+        "relative_rms_nonzero": 1.0023836372339414,
+        "zero_bins_trt": 0
+      },
+      "phase_by_ratio": {
+        "bins": 203291,
+        "bins_ratio_above_1": 88399,
+        "max_abs_ratio_at_most_1": 2.3445363640785217,
+        "max_abs_ratio_above_1": 3.1401798725128174,
+        "relative_rms_ratio_at_most_1": 1.2088558986557707,
+        "relative_rms_ratio_above_1": 0.9744276701944046
+      },
+      "phase_by_magnitude": [
+        {
+          "fraction": 0.1,
+          "bins_at_or_above": 43434,
+          "max_abs_at_or_above": 3.1400567293167114,
+          "max_abs_below": 3.1401798725128174,
+          "rms_at_or_above": 0.1689679861671619,
+          "rms_below": 0.9404382928644351
+        },
+        {
+          "fraction": 0.001,
+          "bins_at_or_above": 86404,
+          "max_abs_at_or_above": 3.1401798725128174,
+          "max_abs_below": 3.134598970413208,
+          "rms_at_or_above": 0.42403972931866973,
+          "rms_below": 1.042711896147216
+        },
+        {
+          "fraction": 1e-05,
+          "bins_at_or_above": 150679,
+          "max_abs_at_or_above": 3.1401798725128174,
+          "max_abs_below": 2.5518094301223755,
+          "rms_at_or_above": 0.7790229661155261,
+          "rms_below": 0.9862764173402976
+        }
+      ]
+    },
+    {
+      "text": "long",
+      "tensor": "/encoder/shared/LSTM_output_0",
+      "shape": [
+        150,
+        2,
+        1,
+        256
+      ],
+      "relative_rms": 2.1180560281566927e-07,
+      "max_abs": 1.8477439880371094e-06
+    },
+    {
+      "text": "long",
+      "tensor": "/encoder/F0.1/pool/ConvTranspose_output_0",
+      "shape": [
+        1,
+        512,
+        300
+      ],
+      "relative_rms": 1.0347710107965027e-06,
+      "max_abs": 4.649162292480469e-06
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/f0_upsamp/Resize_output_0",
+      "shape": [
+        1,
+        1,
+        90000
+      ],
+      "relative_rms": 6.017001035692188e-06,
+      "max_abs": 0.00518035888671875
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/m_source/l_sin_gen/Sin_output_0",
+      "shape": [
+        1,
+        90000,
+        9
+      ],
+      "relative_rms": 0.02387830666330388,
+      "max_abs": 0.09369340538978577
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/m_source/l_tanh/Tanh_output_0",
+      "shape": [
+        1,
+        90000,
+        1
+      ],
+      "relative_rms": 0.027826302523581835,
+      "max_abs": 0.00643063522875309
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/STFT_output_0",
+      "shape": [
+        1,
+        18001,
+        11,
+        2
+      ],
+      "relative_rms": 0.02563490799560705,
+      "max_abs": 0.051528096199035645
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/Atan_output_0",
+      "shape": [
+        1,
+        11,
+        18001
+      ],
+      "relative_rms": 0.9979653210779954,
+      "max_abs": 3.138702154159546
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/decode.3/Add_output_0",
+      "shape": [
+        1,
+        512,
+        300
+      ],
+      "relative_rms": 0.00023081249533471655,
+      "max_abs": 0.0446927547454834
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/ups.0/ConvTranspose_output_0",
+      "shape": [
+        1,
+        256,
+        3000
+      ],
+      "relative_rms": 0.00020044365245285527,
+      "max_abs": 0.003265380859375
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/ups.1/ConvTranspose_output_0",
+      "shape": [
+        1,
+        128,
+        18000
+      ],
+      "relative_rms": 0.07338790018845864,
+      "max_abs": 0.34339189529418945
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/conv_post/Conv_output_0",
+      "shape": [
+        1,
+        22,
+        18001
+      ],
+      "relative_rms": 0.06026647117743087,
+      "max_abs": 1.83489990234375
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/Exp_output_0",
+      "shape": [
+        1,
+        11,
+        18001
+      ],
+      "relative_rms": 0.3599486141209565,
+      "max_abs": 8.411118507385254
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/istft/stft/ConvTranspose_output_0",
+      "shape": [
+        1,
+        1,
+        90020
+      ],
+      "relative_rms": 0.3535076935825392,
+      "max_abs": 0.08339933305978775
+    },
+    {
+      "text": "long",
+      "tensor": "/decoder/decoder/generator/istft/stft/ScatterND_output_0",
+      "shape": [
+        1,
+        90020
+      ],
+      "relative_rms": 0.35350769358255196,
+      "max_abs": 0.08339933305978775
+    },
+    {
+      "text": "long",
+      "tensor": "waveform",
+      "shape": [
+        1,
+        90000
+      ],
+      "relative_rms": 0.3535076935825996,
+      "max_abs": 0.333597332239151
+    },
+    {
+      "text": "long",
+      "phase_split": {
+        "bins": 198011,
+        "zero_bins": 0,
+        "max_abs_zero": 0.0,
+        "max_abs_nonzero": 3.138702154159546,
+        "relative_rms_nonzero": 0.9979653210779954,
+        "zero_bins_trt": 0
+      },
+      "phase_by_ratio": {
+        "bins": 198011,
+        "bins_ratio_above_1": 86544,
+        "max_abs_ratio_at_most_1": 2.341849982738495,
+        "max_abs_ratio_above_1": 3.138702154159546,
+        "relative_rms_ratio_at_most_1": 1.213254451904967,
+        "relative_rms_ratio_above_1": 0.9691535056607026
+      },
+      "phase_by_magnitude": [
+        {
+          "fraction": 0.1,
+          "bins_at_or_above": 41468,
+          "max_abs_at_or_above": 3.1380717754364014,
+          "max_abs_below": 3.138702154159546,
+          "rms_at_or_above": 0.18888329747979005,
+          "rms_below": 0.9345077217635585
+        },
+        {
+          "fraction": 0.001,
+          "bins_at_or_above": 83380,
+          "max_abs_at_or_above": 3.1380717754364014,
+          "max_abs_below": 3.138702154159546,
+          "rms_at_or_above": 0.40790131711509403,
+          "rms_below": 1.0413883135907498
+        },
+        {
+          "fraction": 1e-05,
+          "bins_at_or_above": 149694,
+          "max_abs_at_or_above": 3.138702154159546,
+          "max_abs_below": 2.8909881114959717,
+          "rms_at_or_above": 0.780732777269179,
+          "rms_below": 0.9856909747126738
+        }
+      ]
+    }
+  ]
+}
