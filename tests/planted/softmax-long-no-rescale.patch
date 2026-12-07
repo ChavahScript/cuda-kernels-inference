@@ -1,0 +1,11 @@
+--- a/kernels/softmax_long.cu
++++ b/kernels/softmax_long.cu
+@@ -95,7 +95,7 @@
+   for (int k = threadIdx.x; k < chunks; k += kThreads) M = fmaxf(M, pairs[k].x);
+   M = ck_block_max(M, scratch);
+   float S = 0.0f;
+-  for (int k = threadIdx.x; k < chunks; k += kThreads) S += pairs[k].y * expf(pairs[k].x - M);
++  for (int k = threadIdx.x; k < chunks; k += kThreads) S += pairs[k].y;
+   S = ck_block_sum(S, scratch);
+ 
+   // Outputs, one rounding to the storage type at the end.

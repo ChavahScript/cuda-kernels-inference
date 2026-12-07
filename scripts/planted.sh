@@ -22,6 +22,9 @@ cases=(
   "attention-no-rescale:test_attention"
   "attention-causal-ge:test_attention"
   "attention-scale-1-over-d:test_attention"
+  "softmax-long-no-rescale:test_softmax_long"
+  "softmax-long-row-pitch:test_softmax_long"
+  "softmax-long-masked-chunk-nan:test_softmax_long"
 )
 status=0
 for entry in "${cases[@]}"; do

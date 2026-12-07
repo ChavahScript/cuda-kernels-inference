@@ -1,0 +1,12 @@
+--- a/kernels/softmax_long.cu
++++ b/kernels/softmax_long.cu
+@@ -23,7 +23,8 @@
+ 
+ // First element of chunk `chunk` of row `row` (rows are packed, `cols` elements apart).
+ __device__ inline int64_t chunk_offset(int row, int chunk, int cols) {
+-  return static_cast<int64_t>(row) * cols + static_cast<int64_t>(chunk) * kChunk;
++  return static_cast<int64_t>(row) * ck_ceil_div(cols, kChunk) * kChunk +
++         static_cast<int64_t>(chunk) * kChunk;
+ }
+ 
+ // Columns in chunk `chunk` of a row: kChunk, except for a shorter last chunk.

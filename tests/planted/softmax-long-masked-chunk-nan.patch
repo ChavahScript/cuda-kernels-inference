@@ -1,0 +1,11 @@
+--- a/kernels/softmax_long.cu
++++ b/kernels/softmax_long.cu
+@@ -64,7 +64,7 @@
+   // only -inf has m = -inf and the sum 0 (exp(-inf - -inf) would be NaN). The branch is the same
+   // for every thread of the block, and all of them reach the block sum.
+   float s = 0.0f;
+-  if (m != -INFINITY) {
++  {
+ #pragma unroll
+     for (int j = 0; j < kPerThread; ++j) s += expf(v[j] - m);
+   }

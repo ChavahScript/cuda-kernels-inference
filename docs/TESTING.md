@@ -148,7 +148,7 @@ A check that has never failed counts for nothing. After the code passes, the rev
 | attention fused: causal mask `j ≥ i` instead of `j > i` | T5.3 |
 | attention: scale `1/D` instead of `1/sqrt(D)` | T5.1 |
 | long-row softmax: chunk sums merged without the factor `exp(m_k − M)` | T12.1, T12.2 |
-| long-row softmax: row offset computed as if each row were padded to whole chunks | T12.1 on sizes that are not multiples of 4096, T12.7 |
+| long-row softmax: row offset computed as if each row were padded to whole chunks | T12.1 on sizes that are not multiples of 4096 |
 | long-row softmax: a chunk of only `-inf` not given the sum 0 (its `exp(-inf - -inf)` is NaN) | T12.3 |
 
 ## 12. Long-row softmax (SPEC 14)
