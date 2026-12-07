@@ -157,3 +157,49 @@ def test_mixes_of_the_diagnosis():
     assert ("trt", "trt", "cpu") in split_mix.MIXES and ("cpu", "cpu", "trt") in split_mix.MIXES
     assert all(len(m) == 3 and set(m) <= {"cpu", "trt"} for m in split_mix.MIXES)
     assert split_mix.mix_name(("trt", "cpu", "cpu")) == "encoder=trt,align=cpu,decoder=cpu"
+
+
+def test_trt_split_sin_settings():
+    """T8.7, second addendum of 2026-12-07: the rewritten variant's node, folders and cache."""
+    root = Path("/repo")
+    assert split.SINE_NODE == "/decoder/decoder/generator/m_source/l_sin_gen/Sin"
+    assert split.ENVIRONMENT["trt-split-sin"] == {}
+    assert split.cache_dir(root, "trt-split-sin") == root / "models" / "trt-cache-split-sin"
+    assert split.piece_dir(root, "trt-split") == root / "models" / "kokoro-split"
+    assert split.piece_dir(root, "trt-split-fp32") == root / "models" / "kokoro-split"
+    assert split.piece_dir(root, "trt-split-sin") == root / "models" / "kokoro-split-sin"
+    model = pytest.importorskip("inference.model")
+    assert model.FIRST_PROVIDER["trt-split-sin"] == "TensorrtExecutionProvider"
+
+
+def test_sine_argument_reduction():
+    """T8.10: Sin(x) rewritten as Sin(r), r = (x - k*C1) - k*C2, k = round(x / 2 pi), on the CPU
+    provider, against sin in fp64 of the same fp32 x, for |x| < 2^17.
+
+    Bound: k <= 2^17 / 2 pi < 20861; C2 = 2 pi - 6.28125 stored in fp32 is off by at most
+    2^-33, so k*C2 is off by at most 2.5e-6 before rounding; k*C2 < 40.4 is rounded by at most
+    2^-19 = 1.9e-6; k*C1 and x - k*C1 are exact; the CPU's sin is good to about 1e-7 on [-4, 4].
+    Together below 5e-6, so 1e-5 is the test's limit.
+    """
+    np = pytest.importorskip("numpy")
+    onnx = pytest.importorskip("onnx")
+    ort = pytest.importorskip("onnxruntime")
+    from onnx import TensorProto, helper
+
+    node = helper.make_node("Sin", ["x"], ["y"], name=split.SINE_NODE)
+    graph = helper.make_graph(
+        [node],
+        "sine",
+        [helper.make_tensor_value_info("x", TensorProto.FLOAT, [None])],
+        [helper.make_tensor_value_info("y", TensorProto.FLOAT, [None])],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 20)])
+    split.reduce_sine_argument(model, split.SINE_NODE)
+    onnx.checker.check_model(model)
+    ops = [n.op_type for n in model.graph.node]
+    assert ops.count("Sin") == 1 and "Round" in ops
+    x = np.random.default_rng(13010).uniform(-(2.0**17), 2.0**17, 100_000).astype(np.float32)
+    x[:4] = [0.0, np.pi, -np.pi, 2.0**17 - 1]
+    session = ort.InferenceSession(model.SerializeToString(), providers=["CPUExecutionProvider"])
+    got = session.run(None, {"x": x})[0]
+    assert np.max(np.abs(got.astype(np.float64) - np.sin(x.astype(np.float64)))) <= 1e-5
