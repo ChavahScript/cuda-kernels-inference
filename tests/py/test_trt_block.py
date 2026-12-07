@@ -218,7 +218,11 @@ def test_attention_engine():
         kernels = tb.kernels_of(calls.trt, torch)
     stream.synchronize()
     ref = tb.reference_attention(q, k, v)
-    print(f"largest |o - ref|: {(o.double() - ref).abs().max().item():.3e}")
+    own = torch.nn.functional.scaled_dot_product_attention(q, k, v).double()  # printed, not checked
+    print(
+        f"largest |o - ref|: TensorRT {(o.double() - ref).abs().max().item():.3e}, "
+        f"PyTorch fp16 {(own - ref).abs().max().item():.3e}"
+    )
     assert torch.isfinite(o).all()
     assert torch.all((o.double() - ref).abs() <= 3e-3 + 3e-3 * ref.abs())
     assert kernels and not any(tb.is_pytorch_kernel(kn["name"]) for kn in kernels)

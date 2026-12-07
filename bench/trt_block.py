@@ -296,8 +296,13 @@ def time_call(fn, stream, torch) -> list[float]:
 # --- TensorRT ---------------------------------------------------------------------------------
 
 
-def _trt_logger(messages: list[str]):
-    """A TensorRT logger that prints warnings and errors and keeps them for the results file."""
+TRT_MESSAGES: list[str] = []  # TensorRT's warnings and errors of this process, in order
+
+
+@functools.cache
+def _trt_logger():
+    """The process's one TensorRT logger (TensorRT keeps the first logger it is given and ignores
+    later ones): prints warnings and errors and keeps them in TRT_MESSAGES."""
     import tensorrt_bindings as trt
 
     class Logger(trt.ILogger):
@@ -307,7 +312,7 @@ def _trt_logger(messages: list[str]):
         def log(self, severity, msg):
             if int(severity) <= int(trt.ILogger.Severity.WARNING):
                 line = f"{severity.name}: {msg}"
-                messages.append(line[:400])
+                TRT_MESSAGES.append(line[:400])
                 print(f"[TensorRT] {line}", file=sys.stderr)
 
     return Logger()
@@ -316,13 +321,11 @@ def _trt_logger(messages: list[str]):
 class TrtRunner:
     """A deserialised engine with one execution context; device buffers are bound once."""
 
-    def __init__(self, engine_path: Path, messages: list[str] | None = None):
+    def __init__(self, engine_path: Path):
         import tensorrt_bindings as trt
 
         self.trt = trt
-        self.messages = [] if messages is None else messages
-        self.logger = _trt_logger(self.messages)
-        self.runtime = trt.Runtime(self.logger)
+        self.runtime = trt.Runtime(_trt_logger())
         self.engine = self.runtime.deserialize_cuda_engine(Path(engine_path).read_bytes())
         if self.engine is None:
             raise RuntimeError(f"TensorRT could not deserialise {engine_path}")
@@ -372,11 +375,11 @@ class TrtRunner:
 class BlockCalls:
     """The two block implementations of SPEC 15 as callables on one stream."""
 
-    def __init__(self, engine_path: Path, x, p: dict, stream, messages: list[str] | None = None):
+    def __init__(self, engine_path: Path, x, p: dict, stream):
         import torch
 
         self.x, self.p, self.stream = x, p, stream
-        self.runner = TrtRunner(engine_path, messages)
+        self.runner = TrtRunner(engine_path)
         self.y_trt = torch.empty_like(x)
         self.runner.bind({"x": x, "y": self.y_trt})
 
@@ -415,11 +418,11 @@ class AttentionCalls:
     """The attention part: TensorRT's attention engine, PyTorch's SDPA and the fused kernel of
     this repository (SPEC 5), on the same contiguous q, k, v."""
 
-    def __init__(self, engine_path: Path, q, k, v, stream, messages: list[str] | None = None):
+    def __init__(self, engine_path: Path, q, k, v, stream):
         import torch
 
         self.q, self.k, self.v, self.stream = q, k, v, stream
-        self.runner = TrtRunner(engine_path, messages)
+        self.runner = TrtRunner(engine_path)
         self.o_trt = torch.empty_like(q)
         self.o_ck = torch.empty_like(q)
         self.runner.bind({"q": q, "k": k, "v": v, "o": self.o_trt})
@@ -503,13 +506,20 @@ def _io_list(engine, trt) -> tuple[list[dict], list[dict]]:
 
 
 def build_engine(name: str, onnx_path: Path) -> dict:
-    """Parse the ONNX file into a strongly typed network and build the engine (SPEC 15). The
-    record says what happened; a parser error or a failed build is `status: not completed`."""
+    """Parse the ONNX file into a strongly typed network and build the engine (SPEC 15), with
+    TensorRT's warnings and errors of this build in the record's `log`."""
+    first_message = len(TRT_MESSAGES)
+    record = _build_engine(name, onnx_path)
+    record["log"] = TRT_MESSAGES[first_message:]
+    return record
+
+
+def _build_engine(name: str, onnx_path: Path) -> dict:
+    """The record says what happened; a parser error or a failed build is `not completed`."""
     import onnx
     import tensorrt_bindings as trt
 
-    messages: list[str] = []
-    logger = _trt_logger(messages)
+    logger = _trt_logger()
     graph = onnx.load(str(onnx_path))
     record: dict = {
         "status": "not completed",
@@ -518,7 +528,6 @@ def build_engine(name: str, onnx_path: Path) -> dict:
         "onnx_opset": [[o.domain, o.version] for o in graph.opset_import],
         "onnx_ops": dict(sorted(Counter(n.op_type for n in graph.graph.node).items())),
         "parser_errors": [],
-        "log": messages,
     }
     builder = trt.Builder(logger)
     network = builder.create_network(1 << int(trt.NetworkDefinitionCreationFlag.STRONGLY_TYPED))
@@ -671,7 +680,7 @@ def run(out: Path, command: list[str]) -> int:
             raise SystemExit(f"{name}.engine is not the one in the build record: build again")
 
     clocks_before, events_before = shell(CLOCK_QUERY), shell(CLOCK_EVENT_QUERY)
-    trt_log: list[str] = []
+    first_message = len(TRT_MESSAGES)
     stream = torch.cuda.Stream()
     x, p = make_inputs(SEED)
     x, p = x.cuda(), {name: w.cuda() for name, w in p.items()}
@@ -680,7 +689,7 @@ def run(out: Path, command: list[str]) -> int:
     timed: list[tuple[dict, object]] = []  # (row, callable), timed after every check
 
     # Block: TensorRT and PyTorch eager on the same input, against the fp64 key.
-    block = BlockCalls(directory / "block.engine", x, p, stream, trt_log)
+    block = BlockCalls(directory / "block.engine", x, p, stream)
     with torch.cuda.stream(stream):
         y_trt = block.trt().clone()
         y_torch = block.torch_eager()
@@ -709,7 +718,7 @@ def run(out: Path, command: list[str]) -> int:
     # PyTorch's streams do not wait for the default stream: finish its copies before `stream`
     # reads them (here and below).
     torch.cuda.synchronize()
-    attn = AttentionCalls(directory / "attention.engine", q, k, v, stream, trt_log)
+    attn = AttentionCalls(directory / "attention.engine", q, k, v, stream)
     ref = reference_attention(q, k, v)
     for version, fn in (
         ("trt", attn.trt),
@@ -837,7 +846,8 @@ def run(out: Path, command: list[str]) -> int:
             for name in ("block", "attention")
         },
     }
-    result = {"meta": meta, "status": "ok", "accuracy": accuracy, "rows": rows, "trt_log": trt_log}
+    result = {"meta": meta, "status": "ok", "accuracy": accuracy, "rows": rows}
+    result["trt_log"] = TRT_MESSAGES[first_message:]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n")
     print(f"wrote {out} ({len(rows)} rows)")
