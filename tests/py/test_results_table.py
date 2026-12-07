@@ -211,3 +211,50 @@ def test_block_table_reads_only_the_locked_run(tmp_path):
     _write(tmp_path / "trt-block.json", [row])
     table = results.build_table(tmp_path)
     assert "| Block, PyTorch eager | [X] | [X] | [X] % of PyTorch eager | [X] % | [X] |" in table
+
+
+def _inference_run(path: Path, ttfa: float) -> None:
+    row = {"text": "long", "ttfa_ms": ttfa, "rtf": 0.04, "audio_s_per_s": 25.0}
+    row["usd_per_audio_hour"] = 0.0322
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"meta": {}, "status": "ok", "rows": [row]}))
+
+
+def test_locked_inference_table(tmp_path):
+    """SPEC 9 (amendment of 2026-12-07), SPEC 11: the locked Kokoro rows come from
+    results/locked/ only; a GPU row shows numbers only when rule C passes there."""
+    locked = tmp_path / "locked"
+    for provider, ttfa in (("cpu", 1400.0), ("cuda", 160.0), ("trt-split", 90.0)):
+        _inference_run(locked / f"inference-{provider}.json", ttfa)
+    _inference_run(tmp_path / "inference-trt-split.json", 999.0)  # not read: not locked
+    check = {"providers": {"cuda": {"valid": True}, "trt-split": {"valid": False}}}
+    (locked / "inference-check-c.json").write_text(json.dumps(check))
+    table = results.build_table(tmp_path)
+    assert (
+        "| Kokoro-82M, `long` text, clocks locked | Time to first audio (ms) | Real-time factor "
+        "| Audio s per wall s | $ per audio hour | Output check | Results file |" in table
+    )
+    assert (
+        "| CPU, 4 vCPUs | 1400.0 | 0.040 | 25.00 | 0.0322 | reference "
+        "| `results/locked/inference-cpu.json` |" in table
+    )
+    assert (
+        "| GPU, CUDA provider | 160.0 | 0.040 | 25.00 | 0.0322 | VALID (rule C) "
+        "| `results/locked/inference-cuda.json` |" in table
+    )
+    assert (
+        "| GPU, TensorRT, three engines | [X] | [X] | [X] | [X] | NOT VALID (rule C) "
+        "| `results/locked/inference-trt-split.json` |" in table
+    )
+    check["providers"]["trt-split"]["valid"] = True
+    (locked / "inference-check-c.json").write_text(json.dumps(check))
+    assert (
+        "| GPU, TensorRT, three engines | 90.0 | 0.040 | 25.00 | 0.0322 | VALID (rule C) "
+        "| `results/locked/inference-trt-split.json` |" in results.build_table(tmp_path)
+    )
+    # Without a rule C file the GPU rows show no number.
+    (locked / "inference-check-c.json").unlink()
+    assert (
+        "| GPU, CUDA provider | [X] | [X] | [X] | [X] | [X] "
+        "| `results/locked/inference-cuda.json` |" in results.build_table(tmp_path)
+    )

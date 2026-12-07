@@ -121,7 +121,7 @@ A provider whose T8.2/T8.3 fails is marked **not valid** in README, with its num
 | # | Check | Pass |
 |---|---|---|
 | T9.1 (py, CPU, CI) | README results table equals what `scripts/results.py` produces from `results/` | `scripts/results.py --check README.md` exits 0; `tests/py/test_results_table.py` |
-| T9.2 (py, CPU, CI) | `scripts/results.py` writes `[X]` for missing files and rows, and formats numbers as SPEC 11 says, the transformer-block table of SPEC 15 included | `tests/py/test_results_table.py` on a temporary results directory |
+| T9.2 (py, CPU, CI) | `scripts/results.py` writes `[X]` for missing files and rows, and formats numbers as SPEC 11 says, the transformer-block table of SPEC 15 and the locked Kokoro table of SPEC 9 (amendment of 2026-12-07) included | `tests/py/test_results_table.py` on a temporary results directory |
 | T9.3 (review) | every number in README or `docs/` outside the generated table cites a results file that holds it | reviewer, by search; listed in LOG |
 | T9.4 (review) | no wording of SPEC/CONTRACT rule 2 appears ("built with agents" and similar) outside `docs/AGENT-WORKFLOW.md` | `grep` in the review |
 
