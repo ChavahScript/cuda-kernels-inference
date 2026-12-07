@@ -204,3 +204,16 @@ def test_sine_argument_reduction():
     session = ort.InferenceSession(model.SerializeToString(), providers=["CPUExecutionProvider"])
     got = session.run(None, {"x": x})[0]
     assert np.max(np.abs(got.astype(np.float64) - np.sin(x.astype(np.float64)))) <= 1e-5
+
+
+def test_decoder_value_comparison():
+    """T8.11: relative RMS difference of inference/split_values.py, and its tensor list."""
+    np = pytest.importorskip("numpy")
+    split_values = pytest.importorskip("inference.split_values")
+    ref = np.array([3.0, -4.0, 0.0, 0.0])  # RMS 2.5
+    assert split_values.relative_rms(ref, ref) == 0.0
+    assert split_values.relative_rms(ref, ref + 0.5) == pytest.approx(0.2)  # RMS 0.5 / 2.5
+    assert split_values.relative_rms(np.zeros(3), np.zeros(3)) == 0.0
+    assert split_values.relative_rms(np.zeros(3), np.ones(3)) == float("inf")
+    names = split_values.TENSORS
+    assert names[-1] == "waveform" and len(set(names)) == len(names)
