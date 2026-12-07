@@ -79,6 +79,25 @@ def phase_split(stft_ref: np.ndarray, phase_ref: np.ndarray, phase_test: np.ndar
     }
 
 
+def phase_split_by_ratio(stft_ref: np.ndarray, phase_ref: np.ndarray, phase_test: np.ndarray):
+    """Largest phase difference where |imag / real| of the CPU STFT is at most 1 and above it."""
+    real, imag = stft_ref[..., 0].astype(np.float64), stft_ref[..., 1].astype(np.float64)
+    above = (np.abs(imag) > np.abs(real)).transpose(0, 2, 1)  # [1, bins, frames]
+    diff = np.abs(phase_test.astype(np.float64) - phase_ref.astype(np.float64))
+
+    def largest(mask):
+        return float(diff[mask].max()) if mask.any() else 0.0
+
+    return {
+        "bins": int(above.size),
+        "bins_ratio_above_1": int(above.sum()),
+        "max_abs_ratio_at_most_1": largest(~above),
+        "max_abs_ratio_above_1": largest(above),
+        "relative_rms_ratio_at_most_1": relative_rms(phase_ref[~above], phase_test[~above]),
+        "relative_rms_ratio_above_1": relative_rms(phase_ref[above], phase_test[above]),
+    }
+
+
 def decoder_with_outputs(src: Path, dst: Path) -> list[str]:
     """Copy of the decoder piece with TENSORS as extra outputs; returns the names it found."""
     import onnx
@@ -152,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
             rows.append(
                 {"text": item["id"], "phase_split": phase_split(ref[STFT], ref[PHASE], got[PHASE])}
             )
+            rows[-1]["phase_by_ratio"] = phase_split_by_ratio(ref[STFT], ref[PHASE], got[PHASE])
             rows[-1]["phase_split"]["zero_bins_trt"] = int(np.all(got[STFT] == 0.0, axis=-1).sum())
             print(json.dumps(rows[-1]), flush=True)
     result = {
