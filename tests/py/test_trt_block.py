@@ -7,6 +7,7 @@ cannot be imported, and with TensorRT installed a missing engine fails.
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import json
 import math
@@ -19,7 +20,9 @@ RESULTS = ROOT / "results" / "locked"
 QUARTILE_KEYS = ("p10_ms", "p25_ms", "median_ms", "p75_ms", "p90_ms")
 
 
+@functools.cache
 def _bench():
+    """bench/trt_block.py, loaded once: TensorRT keeps the first logger the module gives it."""
     path = ROOT / "bench" / "trt_block.py"
     spec = importlib.util.spec_from_file_location("trt_block", path)
     module = importlib.util.module_from_spec(spec)
