@@ -1,0 +1,27 @@
+{
+  "meta": {
+    "command": "build/bench/bench_softmax_long --out results/unlocked-sm89/softmax-long.json",
+    "git": "0ebe6f1",
+    "date": "2026-12-07T07:53:17Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "13.5.37",
+    "l2_cache_bytes": 50331648,
+    "clocks_before": "2040 MHz, 6251 MHz, 61.78, 46.37 W",
+    "clocks_after": "1905 MHz, 6251 MHz, 59.56, 35.93 W",
+    "clock_events_before": "1891343719 us, 0 us, 0 us, 0 us",
+    "clock_events_after": "1895748603 us, 0 us, 0 us, 0 us"
+  },
+  "rows": [
+    {"kernel": "softmax", "version": "split_rows", "dtype": "f32", "shape": "2048x32768", "median_ms": 2.201600, "p10_ms": 2.196480, "p25_ms": 2.198528, "p75_ms": 2.203648, "p90_ms": 2.206720, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 243.855, "pct_copy": 105.76},
+    {"kernel": "softmax", "version": "split_rows", "dtype": "f16", "shape": "2048x32768", "median_ms": 1.086464, "p10_ms": 1.075200, "p25_ms": 1.077120, "p75_ms": 1.097728, "p90_ms": 1.098752, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 247.073, "pct_copy": 107.15},
+    {"kernel": "softmax", "version": "one_block", "dtype": "f32", "shape": "2048x32768", "median_ms": 3.947520, "p10_ms": 3.927040, "p25_ms": 3.935232, "p75_ms": 3.955712, "p90_ms": 3.963808, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 136.002, "pct_copy": 58.98},
+    {"kernel": "softmax", "version": "one_block", "dtype": "f16", "shape": "2048x32768", "median_ms": 1.288192, "p10_ms": 1.250304, "p25_ms": 1.259520, "p75_ms": 1.301504, "p90_ms": 1.312768, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 208.382, "pct_copy": 90.37},
+    {"kernel": "softmax", "version": "split_rows", "dtype": "f32", "shape": "256x262144", "median_ms": 2.199552, "p10_ms": 2.195456, "p25_ms": 2.197504, "p75_ms": 2.201600, "p90_ms": 2.202624, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 244.082, "pct_copy": 105.85},
+    {"kernel": "softmax", "version": "split_rows", "dtype": "f16", "shape": "256x262144", "median_ms": 1.081344, "p10_ms": 1.073152, "p25_ms": 1.075200, "p75_ms": 1.096704, "p90_ms": 1.099776, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 248.242, "pct_copy": 107.66},
+    {"kernel": "softmax", "version": "split_rows", "dtype": "f32", "shape": "64x1048576", "median_ms": 2.200576, "p10_ms": 2.194432, "p25_ms": 2.196480, "p75_ms": 2.203648, "p90_ms": 2.206720, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 243.968, "pct_copy": 105.81},
+    {"kernel": "softmax", "version": "split_rows", "dtype": "f16", "shape": "64x1048576", "median_ms": 1.089536, "p10_ms": 1.075200, "p25_ms": 1.076224, "p75_ms": 1.100800, "p90_ms": 1.103680, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 246.376, "pct_copy": 106.85},
+    {"kernel": "softmax", "version": "split_rows", "dtype": "f32", "shape": "16x4194304", "median_ms": 2.309120, "p10_ms": 2.297856, "p25_ms": 2.304000, "p75_ms": 2.313216, "p90_ms": 2.316288, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 232.500, "pct_copy": 100.83},
+    {"kernel": "softmax", "version": "split_rows", "dtype": "f16", "shape": "16x4194304", "median_ms": 1.125376, "p10_ms": 1.098752, "p25_ms": 1.099776, "p75_ms": 1.137664, "p90_ms": 1.149824, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 238.530, "pct_copy": 103.45}
+  ]
+}

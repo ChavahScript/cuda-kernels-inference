@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "command": "build/bench/bench_layernorm --out results/locked-sm89/layernorm.json",
+    "git": "0ebe6f1",
+    "date": "2026-12-07T07:56:20Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "13.5.37",
+    "l2_cache_bytes": 50331648,
+    "clocks_before": "810 MHz, 6251 MHz, 40.62, 23.82 W",
+    "clocks_after": "810 MHz, 6251 MHz, 41.19, 22.61 W",
+    "clock_events_before": "1903584599 us, 0 us, 0 us, 0 us",
+    "clock_events_after": "1906712754 us, 0 us, 0 us, 0 us"
+  },
+  "rows": [
+    {"kernel": "layernorm", "dtype": "f32", "shape": "8192x768", "median_ms": 0.199680, "p10_ms": 0.198656, "p25_ms": 0.198656, "p75_ms": 0.200704, "p90_ms": 0.202752, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 252.092, "pct_copy": 110.36},
+    {"kernel": "layernorm", "dtype": "f16", "shape": "8192x768", "median_ms": 0.164864, "p10_ms": 0.163840, "p25_ms": 0.163840, "p75_ms": 0.164864, "p90_ms": 0.164864, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 152.665, "pct_copy": 66.83},
+    {"kernel": "layernorm", "dtype": "f32", "shape": "8192x1024", "median_ms": 0.268288, "p10_ms": 0.265216, "p25_ms": 0.266240, "p75_ms": 0.270336, "p90_ms": 0.271360, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 250.168, "pct_copy": 109.52},
+    {"kernel": "layernorm", "dtype": "f16", "shape": "8192x1024", "median_ms": 0.196608, "p10_ms": 0.195584, "p25_ms": 0.196608, "p75_ms": 0.197632, "p90_ms": 0.198656, "iters": 50, "l2_flushed": true, "checked": true, "output_fits_l2": true, "gbps": 170.687, "pct_copy": 74.72},
+    {"kernel": "layernorm", "dtype": "f32", "shape": "8192x4096", "median_ms": 1.127424, "p10_ms": 1.125376, "p25_ms": 1.126400, "p75_ms": 1.129472, "p90_ms": 1.131520, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 238.125, "pct_copy": 104.25},
+    {"kernel": "layernorm", "dtype": "f16", "shape": "8192x4096", "median_ms": 0.660480, "p10_ms": 0.657408, "p25_ms": 0.658432, "p75_ms": 0.660480, "p90_ms": 0.661504, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 203.237, "pct_copy": 88.97},
+    {"kernel": "layernorm", "dtype": "f32", "shape": "2048x16384", "median_ms": 1.348608, "p10_ms": 1.307648, "p25_ms": 1.312768, "p75_ms": 1.370112, "p90_ms": 1.385472, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 199.144, "pct_copy": 87.18},
+    {"kernel": "layernorm", "dtype": "f16", "shape": "2048x16384", "median_ms": 0.738304, "p10_ms": 0.733184, "p25_ms": 0.735232, "p75_ms": 0.739328, "p90_ms": 0.741376, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 181.881, "pct_copy": 79.62}
+  ]
+}

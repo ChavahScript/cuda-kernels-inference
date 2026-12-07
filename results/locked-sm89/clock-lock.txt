@@ -1,0 +1,32 @@
+# Clock lock for the runs of the sm_89 build (SPEC 12, amendment of 2026-12-07): the level chosen on 2026-12-06 (results/locked/clock-lock.txt), not chosen again. Commands as run on the GPU host, with nvidia-smi replies.
+
+## 2026-12-07T07:55:50Z state before the lock (after the unlocked run of results/unlocked-sm89/)
+clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], clocks_event_reasons.active
+210 MHz, 405 MHz, 39.66, 16.32 W, 0x0000000000000001
+
+## 2026-12-07T07:55:50Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lmc 6251,6251
+Memory clocks set to "(memClkMin 6251, memClkMax 6251)" for GPU 00000000:31:00.0
+All done.
+exit 0
+
+## 2026-12-07T07:55:50Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 810,810
+GPU clocks set to "(gpuClkMin 810, gpuClkMax 810)" for GPU 00000000:31:00.0
+All done.
+exit 0
+
+## 2026-12-07T07:55:51Z state after the lock
+clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], clocks_event_reasons.active
+210 MHz, 405 MHz, 39.66, 16.32 W, 0x0000000000000001
+
+## 2026-12-07T08:00:41Z state after the locked runs (the lock stays until the reset below)
+810 MHz, 6251 MHz, 48.72, 22.26 W, 0x0000000000000000
+
+## 2026-12-07T08:02:51Z reset at the end of the step (SPEC 12, amendment of 2026-12-07, step 5)
+before: 810 MHz, 6251 MHz, 41.94, 20.72 W, 0x0000000000000001
+$ flock /tmp/gpu-timing.lock sudo -n nvidia-smi -rgc
+All done.
+exit 0
+$ flock /tmp/gpu-timing.lock sudo -n nvidia-smi -rmc
+All done.
+exit 0
+after, idle (2026-12-07T08:03:06Z): 210 MHz, 405 MHz, 40.12, 16.42 W, 0x0000000000000001

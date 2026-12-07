@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "command": "build/bench/bench_reduction --out results/unlocked-sm89/reduction.json",
+    "git": "0ebe6f1",
+    "date": "2026-12-07T07:50:42Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "13.5.37",
+    "l2_cache_bytes": 50331648,
+    "clocks_before": "2040 MHz, 6251 MHz, 37.28, 54.86 W",
+    "clocks_after": "2040 MHz, 6251 MHz, 39.09, 39.45 W",
+    "clock_events_before": "1783160062 us, 0 us, 0 us, 0 us",
+    "clock_events_after": "1783160062 us, 0 us, 0 us, 0 us"
+  },
+  "rows": [
+    {"kernel": "reduce_sum", "dtype": "f32", "shape": "16777216", "median_ms": 0.364736, "p10_ms": 0.363520, "p25_ms": 0.364544, "p75_ms": 0.365568, "p90_ms": 0.365568, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 183.993, "pct_copy": 79.79, "pct_read": 72.98},
+    {"kernel": "reduce_sum", "dtype": "f32", "shape": "67108864", "median_ms": 1.175552, "p10_ms": 1.173504, "p25_ms": 1.173504, "p75_ms": 1.176576, "p90_ms": 1.177600, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 228.348, "pct_copy": 99.03, "pct_read": 90.57},
+    {"kernel": "reduce_sum", "dtype": "f32", "shape": "268435456", "median_ms": 4.286464, "p10_ms": 4.268032, "p25_ms": 4.276256, "p75_ms": 4.290720, "p90_ms": 4.294656, "iters": 50, "l2_flushed": true, "checked": true, "gbps": 250.496, "pct_copy": 108.64, "pct_read": 99.36}
+  ]
+}
