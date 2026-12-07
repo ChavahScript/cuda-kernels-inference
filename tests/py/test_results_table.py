@@ -90,6 +90,30 @@ def test_spread_needs_quartiles(tmp_path):
     assert "| Copy kernel, float4, 1 GiB | 230.8 GB/s |  | [X] % |" in table
 
 
+def test_long_row_softmax_lines(tmp_path):
+    """SPEC 14: rows split across blocks and PyTorch at 64 x 1048576, each read from its own file
+    and matched by `version` (a one-block row of the same dtype and shape is not used)."""
+    split = {"kernel": "softmax", "version": "split_rows", "dtype": "f32", "shape": "64x1048576"}
+    split |= {"gbps": 220.04, "pct_copy": 96.37, "median_ms": 2.0, "p25_ms": 1.99, "p75_ms": 2.01}
+    one_block = split | {"version": "one_block", "gbps": 1.0, "pct_copy": 0.4}
+    torch_row = {"kernel": "softmax", "version": "torch_softmax", "dtype": "f16"}
+    torch_row |= {"shape": "64x1048576", "gbps": 150.0, "pct_copy": 65.7}
+    torch_row |= {"median_ms": 1.0, "p25_ms": 0.99, "p75_ms": 1.01}
+    _write(tmp_path / "locked" / "softmax-long.json", [one_block, split])
+    _write(tmp_path / "locked" / "softmax-long-torch.json", [torch_row])
+    table = results.build_table(tmp_path)
+    assert (
+        "| Softmax fp32, 64 x 1048576, rows split across blocks | 220.0 GB/s | 96.4 % of copy "
+        "| 1.00 % | [X] GB/s | [X] % of copy | [X] % | `softmax-long.json` |" in table
+    )
+    assert (
+        "| Softmax fp16, 64 x 1048576, PyTorch | 150.0 GB/s | 65.7 % of copy | 2.00 % "
+        "| [X] GB/s | [X] % of copy | [X] % | `softmax-long-torch.json` |" in table
+    )
+    assert "| Softmax fp16, 64 x 1048576, rows split across blocks | [X] GB/s |" in table
+    assert "| Softmax fp32, 64 x 1048576, PyTorch | [X] GB/s |" in table
+
+
 def test_unchecked_row_is_not_shown(tmp_path):
     """T7.3: a row with checked == false is shown as [X], value, relative and spread."""
     row = {

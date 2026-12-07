@@ -26,6 +26,8 @@ KERNEL_FILES = [
     "attention-torch",
 ]
 RUNS = ["unlocked", "locked"]
+# SPEC 14: the long-row softmax and PyTorch's softmax, timed with locked clocks only (2026-12-07).
+LONG_SOFTMAX_FILES = ["softmax-long", "softmax-long-torch"]
 QUARTILE_KEYS = ("p10_ms", "p25_ms", "median_ms", "p75_ms", "p90_ms")
 
 
@@ -74,6 +76,38 @@ def test_locked_trace_has_no_throttled_sample():
 @pytest.mark.parametrize("name", KERNEL_FILES)
 def test_locked_benchmarks_start_and_end_at_the_locked_clock(name):
     """T7.7: clocks_before and clocks_after of every locked benchmark read the locked clocks."""
+    locked_sm = _load("locked", "gpu-trace.json")["sm_mhz_busy"]["max"]
+    meta = _load("locked", f"{name}.json")["meta"]
+    for key in ("clocks_before", "clocks_after"):
+        assert _sm_and_mem_mhz(meta[key]) == (locked_sm, 6251), f"{name}: {key} = {meta[key]}"
+
+
+@pytest.mark.parametrize("name", LONG_SOFTMAX_FILES)
+def test_long_softmax_meta_and_quartiles(name):
+    """T7.4 and T7.7 for the SPEC 14 files: clocks and counters recorded, quartiles in order."""
+    data = _load("locked", f"{name}.json")
+    for key in ("clocks_before", "clocks_after", "clock_events_before", "clock_events_after"):
+        value = data["meta"].get(key)
+        assert value and "[X]" not in value, f"locked/{name}: meta.{key} = {value!r}"
+    assert data["rows"]
+    for row in data["rows"]:
+        values = [row[key] for key in QUARTILE_KEYS]
+        assert values == sorted(values), f"locked/{name}: {row}"
+
+
+def test_long_softmax_trace_has_no_throttled_sample():
+    """T7.7: the trace around the SPEC 14 run, at the clock of the locked run."""
+    locked_sm = _load("locked", "gpu-trace.json")["sm_mhz_busy"]["max"]
+    s = _load("locked", "gpu-trace-softmax-long.json")
+    assert s["throttled_samples"] == 0
+    assert s["sm_mhz_busy"]["samples"] > 0
+    assert s["sm_mhz_busy"]["min"] == s["sm_mhz_busy"]["max"] == locked_sm
+    assert s["mem_mhz"] == {"min": 6251, "max": 6251}
+
+
+@pytest.mark.parametrize("name", LONG_SOFTMAX_FILES)
+def test_long_softmax_benchmarks_start_and_end_at_the_locked_clock(name):
+    """T7.7: clocks_before and clocks_after of the SPEC 14 benchmarks read the locked clocks."""
     locked_sm = _load("locked", "gpu-trace.json")["sm_mhz_busy"]["max"]
     meta = _load("locked", f"{name}.json")["meta"]
     for key in ("clocks_before", "clocks_after"):
