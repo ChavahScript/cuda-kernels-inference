@@ -73,3 +73,11 @@ foreach(name reduce softmax layernorm gemm attention)
   add_test(NAME test_${name} COMMAND test_${name})
   set_tests_properties(test_${name} PROPERTIES SKIP_RETURN_CODE 77)
 endforeach()
+
+# The benchmark timer's order statistics (TESTING T7.5). Host code only: runs without a GPU.
+add_executable(test_bench_util tests/cuda/test_bench_util.cu)
+target_link_libraries(test_bench_util PRIVATE CUDA::cudart)
+target_include_directories(test_bench_util PRIVATE bench tests/cuda)
+set_target_properties(test_bench_util PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+ck_warnings(test_bench_util)
+add_test(NAME test_bench_util COMMAND test_bench_util)
