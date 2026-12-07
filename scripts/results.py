@@ -4,10 +4,12 @@
     uv run --no-project --python 3.13 scripts/results.py --check README.md
 
 The table sits between BEGIN and END below. A value whose file or row is missing is [X].
-Kernel rows: clocks locked (results/locked/) and unlocked (results/unlocked/), each with its
-spread, the interquartile range of the timed calls as % of their median (SPEC 6, 11). Transformer
-block rows (SPEC 15): results/locked/trt-block.json. Inference rows: results/. Standard library
-only, so it runs anywhere without the GPU packages.
+Kernel rows: clocks locked (results/locked-sm89/) and unlocked (results/unlocked-sm89/), the runs
+of the sm_89 build (SPEC 12, amendment of 2026-12-07), each with its spread, the interquartile
+range of the timed calls as % of their median (SPEC 6, 11). Transformer block rows (SPEC 15):
+results/locked-sm89/trt-block.json. The compute_75 runs in results/locked/ and results/unlocked/
+fill none of these cells. Inference rows: results/; the locked Kokoro rows: results/locked/.
+Standard library only, so it runs anywhere without the GPU packages.
 """
 
 from __future__ import annotations
@@ -22,8 +24,11 @@ BEGIN = "<!-- results:begin -->"
 END = "<!-- results:end -->"
 MISSING = "[X]"
 ROOT = Path(__file__).resolve().parent.parent
-# Kernel runs of SPEC 6 (amendment of 2026-12-06), in the order of the table's column groups.
-KERNEL_RUNS = ("locked", "unlocked")
+# Kernel runs of SPEC 6 (amendment of 2026-12-06), in the order of the table's column groups: since
+# 2026-12-07 those of the sm_89 build (SPEC 12, amendment of 2026-12-07). results/locked/ and
+# results/unlocked/ keep the runs of the compute_75 build as the record; the table does not read
+# them.
+KERNEL_RUNS = ("locked-sm89", "unlocked-sm89")
 
 
 @dataclass(frozen=True)
@@ -195,7 +200,9 @@ LINES: list[Line] = [
     ],
 ]
 
-# SPEC 15: the transformer block and its parts, clocks locked only (results/locked/trt-block.json).
+# SPEC 15: the transformer block and its parts, clocks locked only; since 2026-12-07 the run of the
+# sm_89 build (results/locked-sm89/trt-block.json).
+BLOCK_RUN = "locked-sm89"
 BLOCK_FILE = "trt-block.json"
 
 
@@ -242,7 +249,9 @@ PROVIDERS = [
     ("cuda-fp32", "GPU, CUDA provider, TF32 off"),
     ("trt", "GPU, TensorRT"),
 ]
-# Kokoro-82M with the clocks locked (SPEC 9, amendment of 2026-12-07): results/locked/ only.
+# Kokoro-82M with the clocks locked (SPEC 9, amendment of 2026-12-07): results/locked/ only. ONNX
+# Runtime runs no kernel of this repository, so the sm_89 build did not change these runs.
+INFERENCE_LOCKED_RUN = "locked"
 LOCKED_PROVIDERS = [
     ("cpu", "CPU, 4 vCPUs"),
     ("cuda", "GPU, CUDA provider"),
@@ -375,7 +384,7 @@ def build_table(results: Path) -> str:
     out.append("|---|---|---|---|---|---|---|")
     block_cache: dict[str, dict | None] = {}
     for line in BLOCK_LINES:
-        cells = _block_cells(results / "locked", line, block_cache)
+        cells = _block_cells(results / BLOCK_RUN, line, block_cache)
         out.append(f"| {line.label} | {' | '.join(cells)} | `{BLOCK_FILE}` |")
     out.append("")
     cache: dict[str, dict | None] = {}
@@ -391,7 +400,7 @@ def build_table(results: Path) -> str:
         status = _validity(results, provider, cache)
         out.append(f"| {label} | {' | '.join(cells)} | {status} | `results/{file}` |")
     out.append("")
-    locked, locked_cache = results / "locked", {}
+    locked, locked_cache = results / INFERENCE_LOCKED_RUN, {}
     title = "Kokoro-82M, `long` text, clocks locked"
     out.append(f"| {title} | {header} | Output check | Results file |")
     out.append("|---" * (len(INFERENCE_FIELDS) + 3) + "|")
