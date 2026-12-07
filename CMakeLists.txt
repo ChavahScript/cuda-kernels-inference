@@ -34,11 +34,13 @@ set(CK_SOURCES
   kernels/gemm.cu
   kernels/attention.cu)
 
-# Static library for the benchmarks and the CUDA tests.
+# Static library for the benchmarks and the CUDA tests. Every CUDA target's file goes into
+# CK_CUDA_FILES for the architecture check at the end (TESTING T10.4).
 add_library(ck STATIC ${CK_SOURCES})
 target_include_directories(ck PUBLIC kernels)
 target_link_libraries(ck PUBLIC CUDA::cudart)
 ck_warnings(ck)
+list(APPEND CK_CUDA_FILES $<TARGET_FILE:ck>)
 
 # Shared library libck.so for the Python binding (py/ckernels.py, ctypes).
 add_library(ck_shared SHARED ${CK_SOURCES})
@@ -46,6 +48,7 @@ set_target_properties(ck_shared PROPERTIES OUTPUT_NAME ck)
 target_include_directories(ck_shared PUBLIC kernels)
 target_link_libraries(ck_shared PUBLIC CUDA::cudart)
 ck_warnings(ck_shared)
+list(APPEND CK_CUDA_FILES $<TARGET_FILE:ck_shared>)
 
 # Benchmarks (SPEC 6, 7). Executables land in build/bench/.
 foreach(name bandwidth reduction softmax softmax_long layernorm gemm attention)
@@ -54,6 +57,7 @@ foreach(name bandwidth reduction softmax softmax_long layernorm gemm attention)
   target_include_directories(bench_${name} PRIVATE bench tests/cuda)
   set_target_properties(bench_${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bench)
   ck_warnings(bench_${name})
+  list(APPEND CK_CUDA_FILES $<TARGET_FILE:bench_${name}>)
 endforeach()
 
 # One kernel at its profiling shape inside an NVTX range, for Nsight Compute (SPEC 8).
@@ -62,6 +66,7 @@ target_link_libraries(profile_kernel PRIVATE ck CUDA::cublas)
 target_include_directories(profile_kernel PRIVATE bench tests/cuda)
 set_target_properties(profile_kernel PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bench)
 ck_warnings(profile_kernel)
+list(APPEND CK_CUDA_FILES $<TARGET_FILE:profile_kernel>)
 
 # CUDA tests (TESTING.md). Exit code 77 = no GPU or not implemented: reported as skipped.
 enable_testing()
@@ -73,6 +78,7 @@ foreach(name reduce softmax softmax_long layernorm gemm attention)
   ck_warnings(test_${name})
   add_test(NAME test_${name} COMMAND test_${name})
   set_tests_properties(test_${name} PROPERTIES SKIP_RETURN_CODE 77)
+  list(APPEND CK_CUDA_FILES $<TARGET_FILE:test_${name}>)
 endforeach()
 
 # The benchmark timer's order statistics (TESTING T7.5). Host code only: runs without a GPU.
@@ -82,3 +88,11 @@ target_include_directories(test_bench_util PRIVATE bench tests/cuda)
 set_target_properties(test_bench_util PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
 ck_warnings(test_bench_util)
 add_test(NAME test_bench_util COMMAND test_bench_util)
+list(APPEND CK_CUDA_FILES $<TARGET_FILE:test_bench_util>)
+
+# TESTING T10.4 (SPEC 12): every file above holds machine code for sm_89 and for no other
+# architecture, read back from the built files with cuobjdump. Host code only: runs without a GPU;
+# exit code 77 (no cuobjdump found) is reported as skipped.
+add_test(NAME test_build_arch
+  COMMAND bash ${CMAKE_SOURCE_DIR}/tests/arch/check_arch.sh ${CUDAToolkit_BIN_DIR} ${CK_CUDA_FILES})
+set_tests_properties(test_build_arch PROPERTIES SKIP_RETURN_CODE 77)
