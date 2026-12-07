@@ -250,3 +250,18 @@ def test_phase_split_by_ratio():
     assert got["bins_ratio_above_1"] == 1 and got["bins"] == 2
     assert got["max_abs_ratio_at_most_1"] == pytest.approx(0.1)
     assert got["max_abs_ratio_above_1"] == pytest.approx(2.0)
+
+
+def test_phase_split_by_magnitude():
+    """T8.11: the phase difference split at fixed fractions of the CPU STFT's largest magnitude."""
+    np = pytest.importorskip("numpy")
+    split_values = pytest.importorskip("inference.split_values")
+    stft = np.zeros((1, 3, 1, 2))  # frames 3, bins 1; magnitudes 1, 1e-2, 1e-6
+    stft[0, :, 0, 0] = [1.0, 1e-2, 1e-6]
+    ref = np.zeros((1, 1, 3))
+    test = ref + np.array([[[0.01, 0.5, 3.0]]])
+    got = split_values.phase_split_by_magnitude(stft, ref, test)
+    assert [g["fraction"] for g in got] == [1e-1, 1e-3, 1e-5]
+    assert [g["bins_at_or_above"] for g in got] == [1, 2, 2]
+    assert [g["max_abs_at_or_above"] for g in got] == pytest.approx([0.01, 0.5, 0.5])
+    assert [g["max_abs_below"] for g in got] == pytest.approx([3.0, 3.0, 3.0])
