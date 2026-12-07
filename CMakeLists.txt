@@ -1,14 +1,18 @@
 # Build for one NVIDIA L4 (compute capability 8.9). See docs/SPEC.md section 12.
 cmake_minimum_required(VERSION 3.24)
+# sm_89 unless the user names an architecture (-DCMAKE_CUDA_ARCHITECTURES or CUDAARCHS). This
+# must come before project(): enabling CUDA there defines CMAKE_CUDA_ARCHITECTURES from nvcc's
+# default (75 for nvcc 13.5), so a check after project() never fires (SPEC 12, amendment of
+# 2026-12-07). A build directory configured before this keeps 75 in its cache: delete it.
+if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES AND NOT DEFINED ENV{CUDAARCHS})
+  set(CMAKE_CUDA_ARCHITECTURES 89 CACHE STRING "CUDA architectures (SPEC 12: the L4, sm_89)")
+endif()
 project(cuda_kernels_inference LANGUAGES CXX CUDA)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CUDA_STANDARD 17)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
-if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
-  set(CMAKE_CUDA_ARCHITECTURES 89)
-endif()
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
