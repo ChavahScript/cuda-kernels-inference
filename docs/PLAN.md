@@ -69,11 +69,12 @@ Run log: [LOG.md](../LOG.md), "Clock lock and re-timing".
 
 Run log: [LOG.md](../LOG.md), "Long-row softmax".
 
-- [ ] SPEC 14 and TESTING 12 written before the code; the tests fail against a stub
-- [ ] `kernels/softmax_long.cu`: one row split across blocks, statistics from one read, rows in groups sized to the L2 — T12.1–T12.9
-- [ ] sanitizers clean (TESTING 6) and the three planted bugs of TESTING 11 caught
-- [ ] `results/locked/softmax-long.json` and `softmax-long-torch.json` under the locked clock, with their trace — T7.2–T7.7
-- [ ] README rows
+- [x] SPEC 14 and TESTING 12 written before the code; the tests fail against a stub (16a9294)
+- [x] `kernels/softmax_long.cu`: one row split across blocks, statistics from one read, rows in groups sized to the L2 — T12.1–T12.9 (fbfc07c)
+- [x] sanitizers clean (TESTING 6) and the three planted bugs of TESTING 11 caught — `results/sanitizer.txt`, `results/planted.txt`
+- [x] `results/locked/softmax-long.json` and `softmax-long-torch.json` under the locked clock, with their trace — T7.2–T7.7; DRAM bytes in `results/ncu/dram-softmax-long.json`
+- [x] README rows
+- [ ] an unlocked run of the same benchmarks (the clocks stay locked until the step that resets them)
 
 ## Not done
 
@@ -88,4 +89,5 @@ Out of scope from the start, so that what is built is right:
 - TensorRT beyond its 60-minute time box.
 - Rule C uses one speech recogniser (`small.en`) and three short texts; a second recogniser, more texts and a listening test with several listeners are not done. The owner's listening check was informal and is not data.
 - Any comparison with other GPUs; all numbers are from one L4.
-- A faster softmax for very long rows (cache the row in shared memory, or split a row over several blocks): the one-block-per-row kernel reads a long row three times and is slow at 2048x32768 fp32 (`results/softmax.json`). No README row uses that shape.
+- The one-block softmax of SPEC 2 is unchanged and still reads a long row three times (slow at 2048x32768 fp32, `results/softmax.json`); long rows go to the split-row kernel of SPEC 14 instead.
+- Long-row softmax (SPEC 14): 16-byte vector loads, a profile of why its fp16 rows stay below the copy bandwidth at 810 MHz, and a group size for GPUs whose L2 is not 48 MiB.
