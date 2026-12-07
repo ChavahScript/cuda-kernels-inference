@@ -29,6 +29,7 @@ The problem this workflow addresses: an agent can produce a kernel, its tests an
 | No silent fallback | a provider that fails must be an error | a first TensorRT attempt produced CUDA numbers under the TensorRT label (ONNX Runtime's `run()` falls back silently). Found by an identical SNR, fixed with `disable_fallback()` and a provider check; TensorRT is recorded as not completed |
 | Numbers from commands | the README table is generated from `results/` by `scripts/results.py` and checked in CI; unmeasured is `[X]` | held. Each results file names its command and commit in `meta` |
 | Benchmarks check their own output | every benchmark checks one output against its key in the same process (`checked`); `results.py` hides an unchecked row | held |
+| Locked clocks chosen by a rule | the locked clock (SPEC 6, amendment of 2026-12-06) is picked by a probe-and-step-down rule written before any locked number, not by looking at speeds | held, with one disclosed correction: the power-cap counter turned out to grow at the locked clock, so after the first probe failed (and before any passed) the rule was changed to judge by the throttle reasons in the trace. Eleven levels failed; 810 MHz passed |
 
 ## 3. Review: what was found and fixed
 

@@ -55,6 +55,16 @@ Closed by commit a54f827 (results and logs); code and tests in 3ffc569 to 74198f
 - [x] `docs/AGENT-WORKFLOW.md` filled with what happened
 - [x] fresh-clone run on the GPU host (T10.3), recorded in LOG.md
 
+## M7. Locked clocks and re-timing (SPEC 6, amendment of 2026-12-06)
+
+Run log: [LOG.md](../LOG.md), "Clock lock and re-timing".
+
+- [x] the timer records p25 and p75; every result file records the clock-event counters — T7.4, T7.5
+- [x] a trace of clocks, power and throttle reasons, and a rule for the locked clock written before any probe — T7.6
+- [x] unlocked re-run (`results/unlocked/`), probes (`results/locked/probe-<F>/`), locked run at 810 MHz (`results/locked/`) — T7.4, T7.7
+- [x] README table with locked and unlocked numbers and their IQR — T9.1, T9.2
+- [ ] clocks back to default (`sudo nvidia-smi -rgc`, `sudo nvidia-smi -rmc`): left locked on 2026-12-06 for the next steps of that day's work, whose last step resets them
+
 ## Not done
 
 Out of scope from the start, so that what is built is right:
@@ -64,7 +74,6 @@ Out of scope from the start, so that what is built is right:
 - `cp.async` / multi-stage pipelines, warp specialisation, swizzled shared-memory layouts in GEMM v4 (a later v5 could add them; not promised).
 - Tensor cores in the fused attention kernel (the fused kernel may use CUDA cores only; its TFLOP/s will say so).
 - Attention with head dimension other than 64, different query and key lengths, padding masks, dropout, grouped-query attention, KV cache.
-- Locked GPU clocks (needs root and changes the machine).
 - Kokoro: fp16 or int8 model variants, batching, concurrent streams, a server, streaming inside one sentence, voices other than `af_heart`, G2P speed.
 - TensorRT beyond its 60-minute time box.
 - Rule C uses one speech recogniser (`small.en`) and three short texts; a second recogniser, more texts and a listening test with several listeners are not done. The owner's listening check was informal and is not data.
