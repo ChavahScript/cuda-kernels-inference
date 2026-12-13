@@ -1,0 +1,162 @@
+{
+  "dram-sm89-unlocked-softmax-long-f32-2048x32768": {
+    "launches": 44,
+    "read": 305723392.0,
+    "write": 259706624.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<float>(const T1 *, int, int, float2 *)": {
+        "launches": 22,
+        "read": 305666048.0,
+        "write": 129641216.0
+      },
+      "void <unnamed>::write_kernel<float>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 22,
+        "read": 57344.0,
+        "write": 130065408.0
+      }
+    }
+  },
+  "dram-sm89-unlocked-softmax-long-f32-256x262144": {
+    "launches": 44,
+    "read": 305695360.0,
+    "write": 259171712.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<float>(const T1 *, int, int, float2 *)": {
+        "launches": 22,
+        "read": 305645440.0,
+        "write": 129554688.0
+      },
+      "void <unnamed>::write_kernel<float>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 22,
+        "read": 49920.0,
+        "write": 129617024.0
+      }
+    }
+  },
+  "dram-sm89-unlocked-softmax-long-f32-64x1048576": {
+    "launches": 44,
+    "read": 305618816.0,
+    "write": 260835328.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<float>(const T1 *, int, int, float2 *)": {
+        "launches": 22,
+        "read": 305564544.0,
+        "write": 129959040.0
+      },
+      "void <unnamed>::write_kernel<float>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 22,
+        "read": 54272.0,
+        "write": 130876288.0
+      }
+    }
+  },
+  "dram-sm89-unlocked-softmax-long-f32-16x4194304": {
+    "launches": 32,
+    "read": 307036800.0,
+    "write": 277155840.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<float>(const T1 *, int, int, float2 *)": {
+        "launches": 16,
+        "read": 305525504.0,
+        "write": 119267840.0
+      },
+      "void <unnamed>::write_kernel<float>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 16,
+        "read": 1511296.0,
+        "write": 157888000.0
+      }
+    }
+  },
+  "dram-sm89-unlocked-softmax-long-f16-2048x32768": {
+    "launches": 22,
+    "read": 149108736.0,
+    "write": 126528128.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<__half>(const T1 *, int, int, float2 *)": {
+        "launches": 11,
+        "read": 149066880.0,
+        "write": 52930176.0
+      },
+      "void <unnamed>::write_kernel<__half>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 11,
+        "read": 41856.0,
+        "write": 73597952.0
+      }
+    }
+  },
+  "dram-sm89-unlocked-softmax-long-f16-256x262144": {
+    "launches": 22,
+    "read": 149124992.0,
+    "write": 125879680.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<__half>(const T1 *, int, int, float2 *)": {
+        "launches": 11,
+        "read": 149081984.0,
+        "write": 52724992.0
+      },
+      "void <unnamed>::write_kernel<__half>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 11,
+        "read": 43008.0,
+        "write": 73154688.0
+      }
+    }
+  },
+  "dram-sm89-unlocked-softmax-long-f16-64x1048576": {
+    "launches": 22,
+    "read": 149045632.0,
+    "write": 125132928.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<__half>(const T1 *, int, int, float2 *)": {
+        "launches": 11,
+        "read": 149003904.0,
+        "write": 50436736.0
+      },
+      "void <unnamed>::write_kernel<__half>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 11,
+        "read": 41728.0,
+        "write": 74696192.0
+      }
+    }
+  },
+  "dram-sm89-unlocked-softmax-long-f16-16x4194304": {
+    "launches": 32,
+    "read": 149257600.0,
+    "write": 116448128.0,
+    "kernels": {
+      "void <unnamed>::stats_kernel<__half>(const T1 *, int, int, float2 *)": {
+        "launches": 16,
+        "read": 149203840.0,
+        "write": 33128320.0
+      },
+      "void <unnamed>::write_kernel<__half>(const T1 *, T1 *, int, int, const float2 *)": {
+        "launches": 16,
+        "read": 53760.0,
+        "write": 83319808.0
+      }
+    }
+  },
+  "dram-sm89-unlocked-copy-256MiB": {
+    "launches": 1,
+    "read": 308574720.0,
+    "write": 312328832.0,
+    "kernels": {
+      "<unnamed>::copy_kernel(const float4 *, float4 *, unsigned long)": {
+        "launches": 1,
+        "read": 308574720.0,
+        "write": 312328832.0
+      }
+    }
+  },
+  "dram-sm89-unlocked-copy-1GiB": {
+    "launches": 1,
+    "read": 1236906000.0,
+    "write": 1246696000.0,
+    "kernels": {
+      "<unnamed>::copy_kernel(const float4 *, float4 *, unsigned long)": {
+        "launches": 1,
+        "read": 1236906000.0,
+        "write": 1246696000.0
+      }
+    }
+  }
+}
