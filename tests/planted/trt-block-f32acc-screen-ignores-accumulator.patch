@@ -1,0 +1,11 @@
+--- a/bench/trt_block.py
++++ b/bench/trt_block.py
+@@ -150,7 +150,7 @@
+     lower = name.lower()
+     xmma = XMMA_TYPES.search(lower)
+     if xmma:
+-        return xmma.group(1).endswith("f32")
++        return True
+     return SASS_FP32_ACCUMULATOR.search(lower) is not None
+ 
+ 

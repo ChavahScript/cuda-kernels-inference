@@ -1,13 +1,13 @@
 --- a/bench/trt_block.py
 +++ b/bench/trt_block.py
-@@ -203,8 +203,8 @@
+@@ -279,8 +279,8 @@
      bsz, seq, d = x.shape
      h = F.layer_norm(x, (d,), p["ln1_w"], p["ln1_b"], EPS)
      # Output features are [q | k | v], each H heads of D: view as [B, S, 3, H, D].
--    qkv = F.linear(h, p["w_qkv"]).view(bsz, seq, 3, heads, d // heads)
+-    qkv = linear(h, p["w_qkv"]).view(bsz, seq, 3, heads, d // heads)
 -    q, k, v = qkv.permute(2, 0, 3, 1, 4).unbind(0)  # [B, H, S, D] each
-+    qkv = F.linear(h, p["w_qkv"]).view(bsz, seq, heads, 3, d // heads)
++    qkv = linear(h, p["w_qkv"]).view(bsz, seq, heads, 3, d // heads)
 +    q, k, v = qkv.permute(3, 0, 2, 1, 4).unbind(0)  # [B, H, S, D] each
-     a = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(bsz, seq, d)
-     x1 = x + F.linear(a, p["w_o"])
+     a = attention(q, k, v).transpose(1, 2).reshape(bsz, seq, d)
+     x1 = x + linear(a, p["w_o"])
      h2 = F.layer_norm(x1, (d,), p["ln2_w"], p["ln2_b"], EPS)

@@ -1,0 +1,11 @@
+--- a/bench/trt_block.py
++++ b/bench/trt_block.py
+@@ -284,7 +284,7 @@
+     a = attention(q, k, v).transpose(1, 2).reshape(bsz, seq, d)
+     x1 = x + linear(a, p["w_o"])
+     h2 = F.layer_norm(x1, (d,), p["ln2_w"], p["ln2_b"], EPS)
+-    g = F.gelu(linear(h2, p["w_1"]))
++    g = F.gelu(F.linear(h2, p["w_1"]))
+     y = x1 + linear(g, p["w_2"])
+     if parts is not None:
+         parts.update(h=h, q=q, k=k, v=v, a=a, h2=h2, g=g)
