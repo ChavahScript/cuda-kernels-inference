@@ -1,0 +1,32 @@
+# Clock lock for the second block engine (SPEC 15, amendment of 2026-12-13): the level of 2026-12-06 (results/locked/clock-lock.txt), 810 and 6251 MHz, set with the commands of SPEC 6 under the timing lock. Commands as run on the GPU host, with nvidia-smi replies. The instance had been started at about 22:32 UTC; clocks at the driver's defaults.
+
+## 2026-12-13T22:53:18Z state before the lock
+clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], clocks_event_reasons.active
+2040 MHz, 6251 MHz, 45.38, 28.57 W, 0x0000000000000001
+
+## 2026-12-13T22:53:18Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lgc 810,810
+GPU clocks set to "(gpuClkMin 810, gpuClkMax 810)" for GPU 00000000:31:00.0
+All done.
+exit 0
+
+## 2026-12-13T22:53:18Z flock /tmp/gpu-timing.lock sudo -n nvidia-smi -lmc 6251,6251
+Memory clocks set to "(memClkMin 6251, memClkMax 6251)" for GPU 00000000:31:00.0
+All done.
+exit 0
+
+## 2026-12-13T22:53:20Z state after the lock
+clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], clocks_event_reasons.active
+810 MHz, 6251 MHz, 44.44, 20.73 W, 0x0000000000000001
+
+## 2026-12-13T22:55:19Z state after the build (22:53:27 to 22:54:06), the timed run (22:54:25 to 22:54:37) and T13.10
+810 MHz, 6251 MHz, 41.81, 20.57 W, 0x0000000000000001
+
+## 2026-12-13T22:55:19Z reset at the end of the step (SPEC 15, amendment of 2026-12-13)
+before: 810 MHz, 6251 MHz, 41.81, 20.57 W, 0x0000000000000001
+$ flock /tmp/gpu-timing.lock sudo -n nvidia-smi -rgc
+All done.
+exit 0
+$ flock /tmp/gpu-timing.lock sudo -n nvidia-smi -rmc
+All done.
+exit 0
+after, idle (2026-12-13T22:55:25Z): 210 MHz, 405 MHz, 40.44, 12.35 W, 0x0000000000000001

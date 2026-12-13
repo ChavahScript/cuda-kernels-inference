@@ -1,0 +1,194 @@
+{
+  "meta": {
+    "command": "python bench/trt_block.py run-f32acc --out results/locked-sm89/trt-block-f32acc.json",
+    "git": "2f879d1",
+    "date": "2026-12-13T22:54:35Z",
+    "gpu": "NVIDIA L4",
+    "driver": "620.70.06",
+    "cuda": "torch 2.11.0+cu128, CUDA 12.8",
+    "tensorrt": "10.16.1.11",
+    "torch": "2.11.0+cu128",
+    "onnx": "1.23.2",
+    "onnxscript": "0.7.2",
+    "python": "3.12.3",
+    "stream": "one non-default CUDA stream for every call (SPEC 15)",
+    "fp16_reduced_precision_reduction": true,
+    "clocks_before": "810 MHz, 6251 MHz, 45.78, 20.81 W",
+    "clocks_after": "810 MHz, 6251 MHz, 48.38, 61.45 W",
+    "clock_events_before": "14135772 us, 0 us, 0 us, 0 us",
+    "clock_events_after": "17568820 us, 0 us, 0 us, 0 us",
+    "engines": {
+      "block": {
+        "onnx_sha256": "b1932f7b281dfa1fe82e5138d0802c08b5ebe48bbbfcb328a2393e6fed46862e",
+        "engine_sha256": "d169d0ca25a47199bf2ae79ba56688752308f90d1c5a6f9a4ddb1a58e312ddc6",
+        "build_s": 32.981
+      }
+    },
+    "tf32": true
+  },
+  "status": "ok",
+  "accuracy": {
+    "trt_f32acc": {
+      "max_abs": 0.004066650188217835,
+      "rms": 0.0005471183237696958,
+      "nonfinite": 0
+    },
+    "torch_eager": {
+      "max_abs": 0.0045258391025972955,
+      "rms": 0.0005162619945437613,
+      "nonfinite": 0
+    },
+    "verdict": {
+      "valid": true,
+      "control_valid": true,
+      "reasons": []
+    }
+  },
+  "screen": {
+    "passed": true,
+    "product_kernels": [
+      "sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize192x128x32_stage3_warpsize4x2x1_tensor16x8x16_execute_kernel_trt",
+      "sm86_xmma_gemm_f32f32_tf32f32_f32_nn_n_tilesize256x64x32_stage2_warpsize4x1x1_tensor16x8x8_execute_kernel_trt",
+      "sm80_xmma_gemm_f32f32_tf32f32_f32_nn_n_tilesize64x32x64_stage4_warpsize2x1x2_tensor16x8x8_execute_kernel_trt",
+      "sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize256x128x32_stage3_warpsize4x2x1_tensor16x8x16_fused"
+    ],
+    "product_launches": 6,
+    "not_fp32": [],
+    "pytorch_kernels": [],
+    "reasons": []
+  },
+  "rows": [
+    {
+      "kernel": "block",
+      "part": "block",
+      "version": "trt_f32acc",
+      "dtype": "f16",
+      "shape": "4x2048x1024",
+      "max_abs_err": 0.004066650188217835,
+      "kernels": [
+        {
+          "name": "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0x11ab4ac06feda51345df46605bdc840a",
+          "launches": 1,
+          "total_ms": 0.0987
+        },
+        {
+          "name": "sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize192x128x32_stage3_warpsize4x2x1_tensor16x8x16_execute_kernel_trt",
+          "launches": 3,
+          "total_ms": 4.6521
+        },
+        {
+          "name": "__myl_TranSlicSlicSlicReshCastReshCast_0xd1eb7dee68abebce2947a9b82bb63ef7",
+          "launches": 1,
+          "total_ms": 0.5465
+        },
+        {
+          "name": "__myl_ReshTran_0x70952c8247c611d252070c72a1e18fcb",
+          "launches": 1,
+          "total_ms": 0.1168
+        },
+        {
+          "name": "__myl_ReshCast_0x79c47ca7dcac0d44893a7f7dbbff575b",
+          "launches": 1,
+          "total_ms": 0.1332
+        },
+        {
+          "name": "sm86_xmma_gemm_f32f32_tf32f32_f32_nn_n_tilesize256x64x32_stage2_warpsize4x1x1_tensor16x8x8_execute_kernel_trt",
+          "launches": 1,
+          "total_ms": 4.5832
+        },
+        {
+          "name": "__myl_MaxrSubExpSumDivMul_0x64236390c5503432c240f3b1520a53e5",
+          "launches": 1,
+          "total_ms": 9.1103
+        },
+        {
+          "name": "sm80_xmma_gemm_f32f32_tf32f32_f32_nn_n_tilesize64x32x64_stage4_warpsize2x1x2_tensor16x8x8_execute_kernel_trt",
+          "launches": 1,
+          "total_ms": 4.6957
+        },
+        {
+          "name": "__myl_CastReshTran_0x6eac6d63b4269004626b68cbfe71e752",
+          "launches": 1,
+          "total_ms": 0.1351
+        },
+        {
+          "name": "__myl_ReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0x288aa0e5e64d479f9c5452da00745d51",
+          "launches": 1,
+          "total_ms": 0.1692
+        },
+        {
+          "name": "sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize256x128x32_stage3_warpsize4x2x1_tensor16x8x16_fused",
+          "launches": 1,
+          "total_ms": 3.4773
+        },
+        {
+          "name": "__myl_Add_0x69f71c4b4b00c3e66aae1493929025e8",
+          "launches": 1,
+          "total_ms": 0.1366
+        }
+      ],
+      "accuracy_valid": true,
+      "checked": true,
+      "median_ms": 27.862177,
+      "p10_ms": 27.700129,
+      "p25_ms": 27.815777,
+      "p75_ms": 27.879328,
+      "p90_ms": 27.899296,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 14.7984,
+      "pct_torch": 41.22
+    },
+    {
+      "kernel": "block",
+      "part": "block",
+      "version": "torch_eager",
+      "dtype": "f16",
+      "shape": "4x2048x1024",
+      "max_abs_err": 0.0045258391025972955,
+      "kernels": [
+        {
+          "name": "void at::native::(anonymous namespace)::vectorized_layer_norm_kernel<c10::Half, float, false>(int, float, c10::Half const*, c10::Half const*, c10::Half const*, float*, float*, c10::Half*)",
+          "launches": 2,
+          "total_ms": 0.2256
+        },
+        {
+          "name": "ampere_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn",
+          "launches": 4,
+          "total_ms": 7.9856
+        },
+        {
+          "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<64, 128, 128, 4, false, false, cutlass::half_t, Flash_kernel_traits<64, 128, 128, 4, cutlass::half_t> >, false, false, false, false, true, true, false, false>(pytorch_flash::Flash_fwd_params)",
+          "launches": 1,
+          "total_ms": 1.8735
+        },
+        {
+          "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<c10::Half>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::Half>, std::array<char*, 3ul>)",
+          "launches": 2,
+          "total_ms": 0.2839
+        },
+        {
+          "name": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#3}::operator()() const::{lambda(c10::Half)#1}, std::array<char*, 2ul> >(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#3}::operator()() const::{lambda(c10::Half)#1}, std::array<char*, 2ul>)",
+          "launches": 1,
+          "total_ms": 1.1107
+        },
+        {
+          "name": "Memset (Device)",
+          "launches": 1,
+          "total_ms": 0.0019
+        }
+      ],
+      "checked": true,
+      "median_ms": 11.48464,
+      "p10_ms": 11.4768,
+      "p25_ms": 11.48288,
+      "p75_ms": 11.486944,
+      "p90_ms": 11.491584,
+      "iters": 50,
+      "l2_flushed": false,
+      "tflops": 35.9016,
+      "pct_torch": 100.0
+    }
+  ],
+  "trt_log": []
+}

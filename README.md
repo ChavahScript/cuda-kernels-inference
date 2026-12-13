@@ -63,8 +63,8 @@ One NVIDIA L4 (24 GB), CUDA 13, kernels compiled for `sm_89` (since 2026-12-07: 
 |---|---|---|---|---|---|---|
 | Block, TensorRT 10.16 engine | [X] | [X] | [X] % of PyTorch eager | [X] % | fails: not shown | `trt-block.json` |
 | Block, PyTorch eager | 11.477 | 35.93 | 100.0 % of PyTorch eager | 0.06 % | passes | `trt-block.json` |
-| Block, TensorRT 10.16 engine, products in fp32 | [X] | [X] | [X] % of PyTorch eager | [X] % | [X] | `trt-block-f32acc.json` |
-| Block, PyTorch eager, run of the fp32 engine | [X] | [X] | [X] % of PyTorch eager | [X] % | [X] | `trt-block-f32acc.json` |
+| Block, TensorRT 10.16 engine, products in fp32 | 27.862 | 14.80 | 41.2 % of PyTorch eager | 0.23 % | passes | `trt-block-f32acc.json` |
+| Block, PyTorch eager, run of the fp32 engine | 11.485 | 35.90 | 100.0 % of PyTorch eager | 0.04 % | passes | `trt-block-f32acc.json` |
 | Attention 4 x 16 x 2048 x 64, TensorRT engine | [X] | [X] | [X] % of PyTorch SDPA | [X] % | fails: not shown | `trt-block.json` |
 | Attention 4 x 16 x 2048 x 64, PyTorch SDPA | 1.870 | 36.76 | 100.0 % of PyTorch SDPA | 0.18 % | passes | `trt-block.json` |
 | Attention 4 x 16 x 2048 x 64, fused kernel of this repository | 22.478 | 3.06 | 8.3 % of PyTorch SDPA | 0.03 % | passes | `trt-block.json` |
