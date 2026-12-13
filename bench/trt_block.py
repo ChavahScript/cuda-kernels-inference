@@ -9,8 +9,12 @@
 and builds a strongly typed TensorRT engine of each in models/trt-block/ (or $CK_TRT_DIR), with a
 record beside each engine. `run` checks and times the block (TensorRT, PyTorch eager) and its parts
 (attention, the four GEMMs, the first LayerNorm) on the block's own tensors: SPEC 6's protocol on
-one non-default stream. torch, tensorrt_bindings, onnx and ckernels are imported inside the
-functions that use them, so the pure functions run without them (TESTING 13, T7.5).
+one non-default stream. `build-f32acc` and `run-f32acc` (SPEC 15, amendment of 2026-12-13) build,
+check and time a second block engine whose matrix products all take fp32 operands, in
+models/trt-block-f32acc/ (or $CK_TRT_F32ACC_DIR), next to PyTorch eager; their --out files are
+results/locked-sm89/trt-block-f32acc-build.json and results/locked-sm89/trt-block-f32acc.json.
+torch, tensorrt_bindings, onnx and ckernels are imported inside the functions that use them, so
+the pure functions run without them (TESTING 13, T7.5).
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ import functools
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -41,6 +46,15 @@ FACTOR, CONTROL_MAX, CONTROL_RMS = 2.0, 2.0**-5, 2.0**-9
 # Substrings of the CUDA kernels PyTorch launches itself (ATen, its FlashAttention, its softmax,
 # its memory-efficient attention). cuBLAS kernels carry none of them.
 PYTORCH_KERNEL_MARKERS = ("at::", "pytorch_flash::", "cunn_", "fmha_cutlass")
+# SPEC 15, amendment of 2026-12-13, check 2. A kernel whose lower-case name holds one of these is a
+# matrix-product kernel. Its name states an fp32 accumulator if it is an xmma GEMM whose second
+# group of types (<A><B>_<C><accumulator>_) ends in f32, or a cuBLAS / CUTLASS name with
+# s<digits>gemm (s16816gemm, s1688gemm) or sgemm. Every other matrix-product name does not.
+MATRIX_PRODUCT_MARKERS = ("gemm", "matmul", "mma", "mha")
+XMMA_TYPES = re.compile(r"xmma_gemm_[a-z0-9]+_([a-z0-9]+)_")
+SASS_FP32_ACCUMULATOR = re.compile(r"(?:^|[^a-z0-9])(?:s\d+gemm|sgemm)")
+# The block's four linear layers depend on each other: at least four launches of products.
+MIN_PRODUCT_LAUNCHES = 4
 GEMM_SAMPLES = 64  # sampled elements of a GEMM part checked against fp64 dot products (SPEC 15)
 CLOCK_QUERY = (
     "nvidia-smi --query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw --format=csv,noheader"
@@ -127,17 +141,44 @@ def is_pytorch_kernel(name: str) -> bool:
 
 def is_matrix_product_kernel(name: str) -> bool:
     """SPEC 15, amendment of 2026-12-13, check 2: a matrix-product kernel by its name."""
-    raise NotImplementedError("stub: written after the tests (TESTING T13.8)")
+    lower = name.lower()
+    return any(marker in lower for marker in MATRIX_PRODUCT_MARKERS)
 
 
 def states_fp32_accumulation(name: str) -> bool:
     """SPEC 15, amendment of 2026-12-13, check 2: the name states an fp32 accumulator."""
-    raise NotImplementedError("stub: written after the tests (TESTING T13.8)")
+    lower = name.lower()
+    xmma = XMMA_TYPES.search(lower)
+    if xmma:
+        return xmma.group(1).endswith("f32")
+    return SASS_FP32_ACCUMULATOR.search(lower) is not None
 
 
 def fp32_accumulation_screen(kernels: list[dict]) -> dict:
-    """SPEC 15, amendment of 2026-12-13, check 2, on one call's kernels (`kernels_of`)."""
-    raise NotImplementedError("stub: written after the tests (TESTING T13.8)")
+    """SPEC 15, amendment of 2026-12-13, check 2, on one call's kernels (`kernels_of`): passes
+    with no PyTorch kernel, every matrix-product kernel stating fp32 accumulation, and at least
+    MIN_PRODUCT_LAUNCHES launches of them."""
+    products = [k for k in kernels if is_matrix_product_kernel(k["name"])]
+    launches = sum(int(k["launches"]) for k in products)
+    pytorch = [k["name"] for k in kernels if is_pytorch_kernel(k["name"])]
+    not_fp32 = [k["name"] for k in products if not states_fp32_accumulation(k["name"])]
+    reasons = []
+    if not kernels:
+        reasons.append("no kernel listed")
+    if pytorch:
+        reasons.append(f"{len(pytorch)} of PyTorch's kernels in the call")
+    if not_fp32:
+        reasons.append(f"{len(not_fp32)} matrix-product kernels do not state fp32 accumulation")
+    if launches < MIN_PRODUCT_LAUNCHES:
+        reasons.append(f"{launches} launches of matrix-product kernels, fewer than four")
+    return {
+        "passed": not reasons,
+        "product_kernels": [k["name"] for k in products],
+        "product_launches": launches,
+        "not_fp32": not_fp32,
+        "pytorch_kernels": pytorch,
+        "reasons": reasons,
+    }
 
 
 def percentile(sorted_ms: list[float], q: float) -> float:
@@ -218,20 +259,33 @@ def make_qkv(seed: int):
 
 def block_forward(x, p: dict, heads: int = HEADS, parts: dict | None = None, product_dtype=None):
     """SPEC 15's pre-LayerNorm block. x: [B, S, d]. If `parts` is a dict, the block's
-    intermediate tensors are put in it (the inputs of the timed parts). `product_dtype`: the
-    amendment of 2026-12-13 (stub: ignored until the code is written)."""
+    intermediate tensors are put in it (the inputs of the timed parts). With `product_dtype`
+    (SPEC 15, amendment of 2026-12-13), every matrix product takes its operands cast to that type
+    and its result is cast back to x's type: the four linear layers, and the attention, whose two
+    products and softmax then run in that type. Everything else keeps x's type."""
     import torch.nn.functional as F
+
+    def linear(a, w):
+        if product_dtype is None:
+            return F.linear(a, w)
+        return F.linear(a.to(product_dtype), w.to(product_dtype)).to(a.dtype)
+
+    def attention(q, k, v):
+        if product_dtype is None:
+            return F.scaled_dot_product_attention(q, k, v)
+        c = product_dtype
+        return F.scaled_dot_product_attention(q.to(c), k.to(c), v.to(c)).to(q.dtype)
 
     bsz, seq, d = x.shape
     h = F.layer_norm(x, (d,), p["ln1_w"], p["ln1_b"], EPS)
     # Output features are [q | k | v], each H heads of D: view as [B, S, 3, H, D].
-    qkv = F.linear(h, p["w_qkv"]).view(bsz, seq, 3, heads, d // heads)
+    qkv = linear(h, p["w_qkv"]).view(bsz, seq, 3, heads, d // heads)
     q, k, v = qkv.permute(2, 0, 3, 1, 4).unbind(0)  # [B, H, S, D] each
-    a = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(bsz, seq, d)
-    x1 = x + F.linear(a, p["w_o"])
+    a = attention(q, k, v).transpose(1, 2).reshape(bsz, seq, d)
+    x1 = x + linear(a, p["w_o"])
     h2 = F.layer_norm(x1, (d,), p["ln2_w"], p["ln2_b"], EPS)
-    g = F.gelu(F.linear(h2, p["w_1"]))
-    y = x1 + F.linear(g, p["w_2"])
+    g = F.gelu(linear(h2, p["w_1"]))
+    y = x1 + linear(g, p["w_2"])
     if parts is not None:
         parts.update(h=h, q=q, k=k, v=v, a=a, h2=h2, g=g)
     return y
@@ -517,8 +571,34 @@ def export_onnx(module, args: tuple, path: Path, inputs: list[str], outputs: lis
 
 def product_types(onnx_path: Path) -> dict:
     """SPEC 15, amendment of 2026-12-13: the MatMul and Gemm nodes of an ONNX graph with the
-    element types of their inputs and output, and the graph's input and output types."""
-    raise NotImplementedError("stub: written after the tests (TESTING T13.9)")
+    element types of their inputs and output (after ONNX shape inference), and the graph's input
+    and output types. Types are ONNX's names: FLOAT, FLOAT16."""
+    import onnx
+
+    graph = onnx.shape_inference.infer_shapes(onnx.load(str(onnx_path))).graph
+    name = onnx.TensorProto.DataType.Name
+    types = {v.name: name(v.type.tensor_type.elem_type) for v in graph.value_info}
+    types |= {v.name: name(v.type.tensor_type.elem_type) for v in (*graph.input, *graph.output)}
+    types |= {t.name: name(t.data_type) for t in graph.initializer}
+    for node in graph.node:
+        if node.op_type == "Constant":
+            for attr in node.attribute:
+                if attr.name == "value":
+                    types[node.output[0]] = name(attr.t.data_type)
+    return {
+        "inputs": {v.name: types[v.name] for v in graph.input},
+        "outputs": {v.name: types[v.name] for v in graph.output},
+        "products": [
+            {
+                "node": node.name,
+                "op": node.op_type,
+                "inputs": [types.get(i, "UNKNOWN") for i in node.input if i],
+                "output": types.get(node.output[0], "UNKNOWN"),
+            }
+            for node in graph.node
+            if node.op_type in ("MatMul", "Gemm")
+        ],
+    }
 
 
 def _io_list(engine, trt) -> tuple[list[dict], list[dict]]:
@@ -534,16 +614,17 @@ def _io_list(engine, trt) -> tuple[list[dict], list[dict]]:
     return ins, outs
 
 
-def build_engine(name: str, onnx_path: Path) -> dict:
-    """Parse the ONNX file into a strongly typed network and build the engine (SPEC 15), with
-    TensorRT's warnings and errors of this build in the record's `log`."""
+def build_engine(name: str, onnx_path: Path, directory: Path | None = None) -> dict:
+    """Parse the ONNX file into a strongly typed network and build the engine (SPEC 15) into
+    `directory` (engine_dir() if not given), with TensorRT's warnings and errors of this build in
+    the record's `log`."""
     first_message = len(TRT_MESSAGES)
-    record = _build_engine(name, onnx_path)
+    record = _build_engine(name, onnx_path, engine_dir() if directory is None else directory)
     record["log"] = TRT_MESSAGES[first_message:]
     return record
 
 
-def _build_engine(name: str, onnx_path: Path) -> dict:
+def _build_engine(name: str, onnx_path: Path, directory: Path) -> dict:
     """The record says what happened; a parser error or a failed build is `not completed`."""
     import onnx
     import tensorrt_bindings as trt
@@ -569,12 +650,13 @@ def _build_engine(name: str, onnx_path: Path) -> dict:
     config = builder.create_builder_config()
     config.profiling_verbosity = trt.ProfilingVerbosity.DETAILED
     record["builder_optimization_level"] = config.builder_optimization_level
+    record["tf32"] = config.get_flag(trt.BuilderFlag.TF32)  # left at TensorRT's default
     t0 = time.perf_counter()
     plan = builder.build_serialized_network(network, config)
     record["build_s"] = round(time.perf_counter() - t0, 3)
     if plan is None:
         return record
-    engine_path = engine_dir() / f"{name}.engine"
+    engine_path = directory / f"{name}.engine"
     with engine_path.open("wb") as f:
         f.write(plan)
     engine = trt.Runtime(logger).deserialize_cuda_engine(engine_path.read_bytes())
@@ -886,12 +968,131 @@ def run(out: Path, command: list[str]) -> int:
 # --- The second block engine: every product in fp32 (SPEC 15, amendment of 2026-12-13) ---------
 
 
+F32ACC = "trt_f32acc"  # the engine's `version`
+
+
 def build_f32acc(out: Path, command: list[str]) -> int:
-    raise NotImplementedError("stub: written after the tests (TESTING T13.10, T13.11)")
+    """Export the block with every product in fp32 (product_dtype=float32) and build its engine in
+    engine_dir_f32acc(), as `build` builds the first engines; the record adds the graph's products
+    and their types."""
+    import torch
+
+    directory = engine_dir_f32acc()
+    directory.mkdir(parents=True, exist_ok=True)
+    result: dict = {"meta": {**_meta(command), **_versions()}, "status": "not completed"}
+    result["meta"]["clocks_before"] = shell(CLOCK_QUERY)
+    x, p = make_inputs(SEED)
+    x, p = x.cuda(), {name: w.cuda() for name, w in p.items()}
+    onnx_path = directory / "block.onnx"
+    export_onnx(_block_module(p, product_dtype=torch.float32), (x,), onnx_path, ["x"], ["y"])
+    products = product_types(onnx_path)
+    record = build_engine("block", onnx_path, directory)
+    record["products"] = products
+    sidecar = {key: value for key, value in record.items() if key != "layers"}
+    (directory / "block.json").write_text(json.dumps(sidecar, indent=2) + "\n")
+    n_fp32 = sum(
+        set(pr["inputs"]) == {"FLOAT"} and pr["output"] == "FLOAT" for pr in products["products"]
+    )
+    print(
+        f"block (products in fp32): {record['status']}, parser errors "
+        f"{len(record['parser_errors'])}, {n_fp32} of {len(products['products'])} products fp32"
+    )
+    result["engines"] = {"block": record}
+    result["meta"]["clocks_after"] = shell(CLOCK_QUERY)
+    if record["status"] == "ok":
+        result["status"] = "ok"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2) + "\n")
+    print(f"wrote {out}: status {result['status']}")
+    return 0 if result["status"] == "ok" else 1
 
 
 def run_f32acc(out: Path, command: list[str]) -> int:
-    raise NotImplementedError("stub: written after the tests (TESTING T13.10, T13.11)")
+    """Check and time the second block engine next to PyTorch eager in one process (SPEC 15,
+    amendment of 2026-12-13): check 1 with the first engine's rule, the kernel screen, then SPEC 6's
+    protocol on one non-default stream."""
+    import torch
+
+    build_path = out.parent / "trt-block-f32acc-build.json"
+    build_record = json.loads(build_path.read_text())
+    if build_record.get("status") != "ok":
+        raise SystemExit(f"{build_path}: the engine was not built")
+    directory = engine_dir_f32acc()
+    engine_path = directory / "block.engine"
+    sidecar = json.loads((directory / "block.json").read_text())
+    if sidecar["engine_sha256"] != sha256_file(engine_path):
+        raise SystemExit(f"{engine_path} differs from its record: build again")
+    if sidecar["engine_sha256"] != build_record["engines"]["block"]["engine_sha256"]:
+        raise SystemExit(f"{engine_path} is not the one in {build_path}: build again")
+
+    clocks_before, events_before = shell(CLOCK_QUERY), shell(CLOCK_EVENT_QUERY)
+    first_message = len(TRT_MESSAGES)
+    stream = torch.cuda.Stream()
+    x, p = make_inputs(SEED)
+    x, p = x.cuda(), {name: w.cuda() for name, w in p.items()}
+    torch.cuda.synchronize()
+
+    # Check 1, as for the first engine: the engine and PyTorch eager against the fp64 key.
+    block = BlockCalls(engine_path, x, p, stream)
+    with torch.cuda.stream(stream):
+        y_trt = block.trt().clone()
+        y_torch = block.torch_eager()
+    stream.synchronize()
+    ref = reference_block(x, p)
+    accuracy = {F32ACC: error_stats(y_trt, ref), "torch_eager": error_stats(y_torch, ref)}
+    accuracy["verdict"] = block_verdict(accuracy[F32ACC], accuracy["torch_eager"])
+    del ref, y_trt
+    print(f"block check: {accuracy}")
+
+    shape = f"{BATCH}x{SEQ}x{MODEL_DIM}"
+    timed: list[tuple[dict, object]] = []
+    for version, fn in ((F32ACC, block.trt), ("torch_eager", block.torch_eager)):
+        row = {"kernel": "block", "part": "block", "version": version, "dtype": "f16"}
+        row |= {"shape": shape, "max_abs_err": accuracy[version]["max_abs"]}
+        timed.append((row, fn))
+    torch.cuda.synchronize()
+
+    # What each row runs (profiler), the screen of check 2, then the timing (SPEC 6).
+    for row, fn in timed:
+        with torch.cuda.stream(stream):
+            row["kernels"] = kernels_of(fn, torch)
+    engine_row, control_row = timed[0][0], timed[1][0]
+    screen = fp32_accumulation_screen(engine_row["kernels"])
+    print(f"kernel screen: {screen}")
+    engine_row["accuracy_valid"] = accuracy["verdict"]["valid"]
+    engine_row["checked"] = accuracy["verdict"]["valid"] and screen["passed"]
+    control_row["checked"] = accuracy["verdict"]["control_valid"]
+    rows: list[dict] = []
+    for row, fn in timed:
+        row.update(timing_fields(time_call(fn, stream, torch)))
+        row["iters"] = ITERS
+        row["l2_flushed"] = False
+        median, checked = row["median_ms"], row["checked"]
+        print(f"block     {row['version']:16} median {median:.4f} ms, checked {checked}")
+        rows.append(row)
+    for row in rows:
+        row["tflops"] = round(block_flops() / (row["median_ms"] * 1e-3) / 1e12, 4)
+        row["pct_torch"] = round(100.0 * control_row["median_ms"] / row["median_ms"], 2)
+
+    engine = build_record["engines"]["block"]
+    matmul = torch.backends.cuda.matmul
+    meta = {**_meta(command), **_versions()}
+    meta |= {
+        "stream": "one non-default CUDA stream for every call (SPEC 15)",
+        "fp16_reduced_precision_reduction": matmul.allow_fp16_reduced_precision_reduction,
+        "clocks_before": clocks_before,
+        "clocks_after": shell(CLOCK_QUERY),
+        "clock_events_before": events_before,
+        "clock_events_after": shell(CLOCK_EVENT_QUERY),
+        "engines": {"block": {k: engine[k] for k in ("onnx_sha256", "engine_sha256", "build_s")}},
+        "tf32": engine.get("tf32"),
+    }
+    result = {"meta": meta, "status": "ok", "accuracy": accuracy, "screen": screen, "rows": rows}
+    result["trt_log"] = TRT_MESSAGES[first_message:]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2) + "\n")
+    print(f"wrote {out} ({len(rows)} rows)")
+    return 0 if all(row["checked"] for row in rows) else 1
 
 
 def main(argv: list[str] | None = None) -> int:

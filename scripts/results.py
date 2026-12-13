@@ -7,9 +7,11 @@ The table sits between BEGIN and END below. A value whose file or row is missing
 Kernel rows: clocks locked (results/locked-sm89/) and unlocked (results/unlocked-sm89/), the runs
 of the sm_89 build (SPEC 12, amendment of 2026-12-07), each with its spread, the interquartile
 range of the timed calls as % of their median (SPEC 6, 11). Transformer block rows (SPEC 15):
-results/locked-sm89/trt-block.json. The compute_75 runs in results/locked/ and results/unlocked/
-fill none of these cells. Inference rows: results/; the locked Kokoro rows: results/locked/.
-Standard library only, so it runs anywhere without the GPU packages.
+results/locked-sm89/trt-block.json, and since 2026-12-13 two rows of the second block engine from
+results/locked-sm89/trt-block-f32acc.json (SPEC 15, amendment of 2026-12-13). The compute_75 runs
+in results/locked/ and results/unlocked/ fill none of these cells. Inference rows: results/; the
+locked Kokoro rows: results/locked/. Standard library only, so it runs anywhere without the GPU
+packages.
 """
 
 from __future__ import annotations
@@ -204,6 +206,9 @@ LINES: list[Line] = [
 # sm_89 build (results/locked-sm89/trt-block.json).
 BLOCK_RUN = "locked-sm89"
 BLOCK_FILE = "trt-block.json"
+# SPEC 15, amendment of 2026-12-13: the second block engine, every product in fp32, and the PyTorch
+# eager control of its own run.
+BLOCK_F32ACC_FILE = "trt-block-f32acc.json"
 
 
 @dataclass(frozen=True)
@@ -213,11 +218,26 @@ class BlockLine:
     version: str
     relative_name: str  # the part's PyTorch reference, as `pct_torch` in the file
     tflops: bool = True  # LayerNorm has no FLOP count (SPEC 15)
+    file: str = BLOCK_FILE
 
 
 BLOCK_LINES: list[BlockLine] = [
     BlockLine("Block, TensorRT 10.16 engine", "block", "trt", "% of PyTorch eager"),
     BlockLine("Block, PyTorch eager", "block", "torch_eager", "% of PyTorch eager"),
+    BlockLine(
+        "Block, TensorRT 10.16 engine, products in fp32",
+        "block",
+        "trt_f32acc",
+        "% of PyTorch eager",
+        file=BLOCK_F32ACC_FILE,
+    ),
+    BlockLine(
+        "Block, PyTorch eager, run of the fp32 engine",
+        "block",
+        "torch_eager",
+        "% of PyTorch eager",
+        file=BLOCK_F32ACC_FILE,
+    ),
     *[
         BlockLine(
             f"Attention 4 x 16 x 2048 x 64, {name}", "attention", version, "% of PyTorch SDPA"
@@ -360,22 +380,27 @@ def _kernel_cells(results: Path, line: Line, cache: dict[str, dict | None]) -> l
 
 def _block_cells(results: Path, line: BlockLine, cache: dict[str, dict | None]) -> list[str]:
     """Median, TFLOP/s, relative figure, spread and output check of one transformer-block line.
-    A row whose check failed shows no number (TESTING T7.3) and says so."""
+    A row whose check failed shows no number (TESTING T7.3) and says so; for the second engine
+    (SPEC 15, amendment of 2026-12-13) also when its output passes and its kernel screen fails."""
     match = _m(part=line.part, version=line.version)
-    cell = Cell(BLOCK_FILE, match, "median_ms", ".3f")
+    cell = Cell(line.file, match, "median_ms", ".3f")
     median = lookup(results, cell, cache)
-    tflops = lookup(results, Cell(BLOCK_FILE, match, "tflops", ".2f"), cache) if line.tflops else ""
-    pct = lookup(results, Cell(BLOCK_FILE, match, "pct_torch", ".1f"), cache)
+    tflops = lookup(results, Cell(line.file, match, "tflops", ".2f"), cache) if line.tflops else ""
+    pct = lookup(results, Cell(line.file, match, "pct_torch", ".1f"), cache)
     rel = f"{pct} {line.relative_name}"
-    data = cache.get(BLOCK_FILE) or {}
+    data = cache.get(line.file) or {}
     raw = next(
         (r for r in data.get("rows", []) if all(r.get(k) == v for k, v in match)),
         None,
     )
     if raw is None or not isinstance(raw.get("checked"), bool):
         check = MISSING
+    elif raw["checked"]:
+        check = "passes"
+    elif raw.get("accuracy_valid") is True:
+        check = "output passes, kernel screen fails: not shown"
     else:
-        check = "passes" if raw["checked"] else "fails: not shown"
+        check = "fails: not shown"
     return [median, tflops, rel, f"{spread(results, cell, cache)} %", check]
 
 
@@ -399,7 +424,7 @@ def build_table(results: Path) -> str:
     block_cache: dict[str, dict | None] = {}
     for line in BLOCK_LINES:
         cells = _block_cells(results / BLOCK_RUN, line, block_cache)
-        out.append(f"| {line.label} | {' | '.join(cells)} | `{BLOCK_FILE}` |")
+        out.append(f"| {line.label} | {' | '.join(cells)} | `{line.file}` |")
     out.append("")
     cache: dict[str, dict | None] = {}
     header = " | ".join(name for _, name, _ in INFERENCE_FIELDS)
