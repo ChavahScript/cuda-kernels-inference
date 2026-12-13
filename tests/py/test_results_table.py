@@ -271,6 +271,72 @@ def test_block_table_reads_only_the_locked_run(tmp_path):
     assert "| Block, PyTorch eager | [X] | [X] | [X] % of PyTorch eager | [X] % | [X] |" in table
 
 
+def test_block_table_rows_of_the_fp32_engine(tmp_path):
+    """SPEC 11 and SPEC 15 (amendment of 2026-12-13): two rows from
+    results/locked-sm89/trt-block-f32acc.json, after the first engine's block rows; the engine's
+    row shows numbers only if `checked` is true, and its check cell says which check failed."""
+    engine_line = "| Block, TensorRT 10.16 engine, products in fp32 |"
+    control_line = "| Block, PyTorch eager, run of the fp32 engine |"
+    table = results.build_table(tmp_path)  # no file: [X] everywhere, check included
+    assert (
+        f"{engine_line} [X] | [X] | [X] % of PyTorch eager | [X] % | [X] "
+        "| `trt-block-f32acc.json` |" in table
+    )
+    first = [_block_row("block", "torch_eager", 11.0, tflops=37.5, pct_torch=100.0)]
+    _write(tmp_path / LOCKED / "trt-block.json", first)
+    engine = _block_row(
+        "block", "trt_f32acc", 20.0, tflops=20.6, pct_torch=55.0, accuracy_valid=True
+    )
+    control = _block_row("block", "torch_eager", 11.1, tflops=37.15, pct_torch=100.0)
+    path = tmp_path / LOCKED / "trt-block-f32acc.json"
+    _write(path, [engine, control])
+    table = results.build_table(tmp_path)
+    assert (
+        f"{engine_line} 20.000 | 20.60 | 55.0 % of PyTorch eager | 2.00 % | passes "
+        "| `trt-block-f32acc.json` |" in table
+    )
+    assert (
+        f"{control_line} 11.100 | 37.15 | 100.0 % of PyTorch eager | 2.00 % | passes "
+        "| `trt-block-f32acc.json` |" in table
+    )
+    # The first engine's rows still come from trt-block.json.
+    assert (
+        "| Block, PyTorch eager | 11.000 | 37.50 | 100.0 % of PyTorch eager | 2.00 % "
+        "| passes | `trt-block.json` |" in table
+    )
+    labels = [ln.split("|")[1].strip() for ln in table.splitlines() if ln.startswith("| ")]
+    first_rows = labels.index("Block, TensorRT 10.16 engine"), labels.index("Block, PyTorch eager")
+    new_rows = labels.index(engine_line.strip("| ")), labels.index(control_line.strip("| "))
+    attention = labels.index("Attention 4 x 16 x 2048 x 64, TensorRT engine")
+    assert max(first_rows) < min(new_rows) and max(new_rows) < attention
+    # Check 1 fails: no number, "fails".
+    _write(path, [engine | {"checked": False, "accuracy_valid": False}, control])
+    assert (
+        f"{engine_line} [X] | [X] | [X] % of PyTorch eager | [X] % | fails: not shown "
+        "| `trt-block-f32acc.json` |" in results.build_table(tmp_path)
+    )
+    # Check 1 passes and the kernel screen fails: no number, and the cell says so.
+    _write(path, [engine | {"checked": False, "accuracy_valid": True}, control])
+    assert (
+        f"{engine_line} [X] | [X] | [X] % of PyTorch eager | [X] % "
+        "| output passes, kernel screen fails: not shown | `trt-block-f32acc.json` |"
+        in results.build_table(tmp_path)
+    )
+
+
+def test_fp32_engine_rows_read_only_the_locked_sm89_run(tmp_path):
+    """SPEC 11: the rows of the second engine come from results/locked-sm89/ only."""
+    row = _block_row("block", "trt_f32acc", 20.0, tflops=20.6, pct_torch=55.0)
+    for directory in ("locked", "unlocked", UNLOCKED):
+        _write(tmp_path / directory / "trt-block-f32acc.json", [row])
+    _write(tmp_path / "trt-block-f32acc.json", [row])
+    table = results.build_table(tmp_path)
+    assert (
+        "| Block, TensorRT 10.16 engine, products in fp32 | [X] | [X] | [X] % of PyTorch eager "
+        "| [X] % | [X] |" in table
+    )
+
+
 def _inference_run(path: Path, ttfa: float) -> None:
     row = {"text": "long", "ttfa_ms": ttfa, "rtf": 0.04, "audio_s_per_s": 25.0}
     row["usd_per_audio_hour"] = 0.0322

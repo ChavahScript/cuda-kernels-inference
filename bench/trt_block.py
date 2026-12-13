@@ -63,6 +63,12 @@ def engine_dir() -> Path:
     return Path(os.environ.get("CK_TRT_DIR", ROOT / "models" / "trt-block"))
 
 
+def engine_dir_f32acc() -> Path:
+    """The second block engine of SPEC 15's amendment of 2026-12-13 (every product in fp32), its
+    ONNX file and record: a directory of its own, so no file of the first engines is written."""
+    return Path(os.environ.get("CK_TRT_F32ACC_DIR", ROOT / "models" / "trt-block-f32acc"))
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with Path(path).open("rb") as f:
@@ -117,6 +123,21 @@ def block_verdict(impl: dict, control: dict) -> dict:
 def is_pytorch_kernel(name: str) -> bool:
     """SPEC 15, check 3: a kernel PyTorch launched itself."""
     return any(marker in name for marker in PYTORCH_KERNEL_MARKERS)
+
+
+def is_matrix_product_kernel(name: str) -> bool:
+    """SPEC 15, amendment of 2026-12-13, check 2: a matrix-product kernel by its name."""
+    raise NotImplementedError("stub: written after the tests (TESTING T13.8)")
+
+
+def states_fp32_accumulation(name: str) -> bool:
+    """SPEC 15, amendment of 2026-12-13, check 2: the name states an fp32 accumulator."""
+    raise NotImplementedError("stub: written after the tests (TESTING T13.8)")
+
+
+def fp32_accumulation_screen(kernels: list[dict]) -> dict:
+    """SPEC 15, amendment of 2026-12-13, check 2, on one call's kernels (`kernels_of`)."""
+    raise NotImplementedError("stub: written after the tests (TESTING T13.8)")
 
 
 def percentile(sorted_ms: list[float], q: float) -> float:
@@ -195,9 +216,10 @@ def make_qkv(seed: int):
     return q.half(), k.half(), v.half()
 
 
-def block_forward(x, p: dict, heads: int = HEADS, parts: dict | None = None):
+def block_forward(x, p: dict, heads: int = HEADS, parts: dict | None = None, product_dtype=None):
     """SPEC 15's pre-LayerNorm block. x: [B, S, d]. If `parts` is a dict, the block's
-    intermediate tensors are put in it (the inputs of the timed parts)."""
+    intermediate tensors are put in it (the inputs of the timed parts). `product_dtype`: the
+    amendment of 2026-12-13 (stub: ignored until the code is written)."""
     import torch.nn.functional as F
 
     bsz, seq, d = x.shape
@@ -450,7 +472,7 @@ class AttentionCalls:
 # --- build: ONNX export and engines -------------------------------------------------------------
 
 
-def _block_module(p: dict):
+def _block_module(p: dict, heads: int = HEADS, product_dtype=None):
     import torch
 
     class Block(torch.nn.Module):
@@ -460,7 +482,8 @@ def _block_module(p: dict):
                 self.register_parameter(name, torch.nn.Parameter(w, requires_grad=False))
 
         def forward(self, x):
-            return block_forward(x, {name: getattr(self, name) for name in p})
+            weights = {name: getattr(self, name) for name in p}
+            return block_forward(x, weights, heads=heads, product_dtype=product_dtype)
 
     return Block().eval()
 
@@ -490,6 +513,12 @@ def export_onnx(module, args: tuple, path: Path, inputs: list[str], outputs: lis
         dynamo=True,
         external_data=False,
     )
+
+
+def product_types(onnx_path: Path) -> dict:
+    """SPEC 15, amendment of 2026-12-13: the MatMul and Gemm nodes of an ONNX graph with the
+    element types of their inputs and output, and the graph's input and output types."""
+    raise NotImplementedError("stub: written after the tests (TESTING T13.9)")
 
 
 def _io_list(engine, trt) -> tuple[list[dict], list[dict]]:
@@ -854,15 +883,25 @@ def run(out: Path, command: list[str]) -> int:
     return 0 if all(row["checked"] for row in rows) else 1
 
 
+# --- The second block engine: every product in fp32 (SPEC 15, amendment of 2026-12-13) ---------
+
+
+def build_f32acc(out: Path, command: list[str]) -> int:
+    raise NotImplementedError("stub: written after the tests (TESTING T13.10, T13.11)")
+
+
+def run_f32acc(out: Path, command: list[str]) -> int:
+    raise NotImplementedError("stub: written after the tests (TESTING T13.10, T13.11)")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("step", choices=("build", "run"))
+    ap.add_argument("step", choices=("build", "run", "build-f32acc", "run-f32acc"))
     ap.add_argument("--out", required=True, type=Path)
     args = ap.parse_args(argv)
     command = ["python", "bench/trt_block.py", *(argv if argv is not None else sys.argv[1:])]
-    if args.step == "build":
-        return build(args.out, command)
-    return run(args.out, command)
+    steps = {"build": build, "run": run, "build-f32acc": build_f32acc, "run-f32acc": run_f32acc}
+    return steps[args.step](args.out, command)
 
 
 if __name__ == "__main__":

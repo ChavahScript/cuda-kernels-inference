@@ -3,6 +3,9 @@
 T13.1-T13.3 and T13.7 run anywhere, CI included (no torch). T13.4 needs torch, a CPU is enough.
 T13.5 and T13.6 need the GPU host with the `trt` group: they skip only when tensorrt_bindings
 cannot be imported, and with TensorRT installed a missing engine fails.
+T13.8 to T13.11 (2026-12-13): the second block engine of SPEC 15's amendment of 2026-12-13, every
+matrix product in fp32. T13.8 and T13.11 run anywhere; T13.9 needs torch, onnx and onnxscript;
+T13.10 needs the GPU host with the `trt` group, as T13.5.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ import json
 import math
 from pathlib import Path
 
+import gpu_trace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -162,13 +166,14 @@ def test_block_matches_a_loop_implementation():
 # --- T13.5 and T13.6: the engines on the GPU host ---------------------------------------------
 
 
-def _engine_ready(tb, name: str, trt) -> Path:
+def _engine_ready(tb, name: str, trt, directory: Path | None = None) -> Path:
     """The engine file of `name`, checked against its record and the ONNX file beside it."""
-    engine = tb.engine_dir() / f"{name}.engine"
+    directory = tb.engine_dir() if directory is None else directory
+    engine = directory / f"{name}.engine"
     assert engine.is_file(), f"{engine} is missing: run bench/trt_block.py build on the GPU host"
-    record = json.loads((tb.engine_dir() / f"{name}.json").read_text())
+    record = json.loads((directory / f"{name}.json").read_text())
     assert record["tensorrt"] == trt.__version__
-    assert tb.sha256_file(tb.engine_dir() / f"{name}.onnx") == record["onnx_sha256"]
+    assert tb.sha256_file(directory / f"{name}.onnx") == record["onnx_sha256"]
     assert tb.sha256_file(engine) == record["engine_sha256"]
     return engine
 
@@ -312,3 +317,218 @@ def test_trace(directory):
     assert s["sm_mhz_busy"]["samples"] > 0
     assert s["sm_mhz_busy"]["min"] == s["sm_mhz_busy"]["max"] == locked_sm
     assert s["mem_mhz"] == {"min": 6251, "max": 6251}
+
+
+# --- T13.8 to T13.11: the second block engine, every product in fp32 (2026-12-13) ---------------
+
+# Kernel names: the first engine's (results/locked-sm89/trt-block.json), cuBLAS's and CUTLASS's
+# naming, and made-up names for the cases the screen must also refuse.
+XMMA_F32 = (
+    "sm80_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize192x128x32_stage3_warpsize4x2x1_"
+    "tensor16x8x16_execute_kernel_trt"
+)
+XMMA_TF32 = (
+    "sm80_xmma_gemm_f32f32_tf32f32_f32_nn_n_tilesize128x128x16_stage4_warpsize2x2x1_"
+    "tensor16x8x8_execute_kernel_trt"
+)
+XMMA_F16 = (
+    "sm80_xmma_gemm_f16f16_f16f16_f16_nn_n_tilesize256x128x32_stage3_warpsize4x2x1_"
+    "tensor16x8x16_fused"
+)
+MHA = "_gemm_mha_v2_0x61fe53373d8c5698758afa6666067dd5"
+LAYER_NORM = "__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0x11ab4ac06feda51345df46605bdc840a"
+
+
+@pytest.mark.parametrize(
+    "name, product, fp32",
+    [
+        (XMMA_F32, True, True),
+        (XMMA_TF32, True, True),
+        ("sm80_xmma_gemm_bf16bf16_bf16f32_f32_tn_n_tilesize128x128x32_kernel", True, True),
+        (XMMA_F16, True, False),
+        (MHA, True, False),
+        ("__myl_MatmulAdd_0x5d1c9e0aa3f6b2e1", True, False),
+        ("ampere_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_32x1_tn", True, True),
+        ("ampere_tf32_s1688gemm_tf32_256x128_16x3_nn", True, True),
+        ("cutlass_80_tensorop_s16816gemm_f16_128x128_32x3_nn_align8", True, True),
+        ("ampere_sgemm_128x64_nn", True, True),
+        ("ampere_h16816gemm_256x128_ldg8_stages_32x3_nn", True, False),
+        (LAYER_NORM, False, False),
+        ("__myl_TranSlicSlicReshMoveTranSlicReshMoveReshMove_0xe952388e34bcd422", False, False),
+        (
+            "void splitKreduce_kernel<32, 16, int, float, float, float, float, true, false>",
+            False,
+            False,
+        ),
+    ],
+)
+def test_fp32_accumulation_names(name, product, fp32):
+    """T13.8: matrix-product kernels by name, and the names that state an fp32 accumulator."""
+    tb = _bench()
+    assert tb.is_matrix_product_kernel(name) is product
+    if product:
+        assert tb.states_fp32_accumulation(name) is fp32
+
+
+def _k(name: str, launches: int = 1) -> dict:
+    return {"name": name, "launches": launches, "total_ms": 0.1}
+
+
+def test_fp32_accumulation_screen():
+    """T13.8: a call passes only with no PyTorch kernel, every matrix-product kernel stating fp32
+    accumulation and at least four launches of them."""
+    tb = _bench()
+    passing = [_k(LAYER_NORM), _k(XMMA_F32, 3), _k(XMMA_TF32, 2)]
+    screen = tb.fp32_accumulation_screen(passing)
+    assert screen["passed"] is True and screen["reasons"] == []
+    assert screen["product_launches"] == 5
+    assert sorted(screen["product_kernels"]) == sorted([XMMA_F32, XMMA_TF32])
+    assert screen["not_fp32"] == [] and screen["pytorch_kernels"] == []
+    first_engine = [_k(LAYER_NORM), _k(XMMA_F32, 3), _k(MHA), _k(XMMA_F16)]
+    screen = tb.fp32_accumulation_screen(first_engine)
+    assert screen["passed"] is False and sorted(screen["not_fp32"]) == sorted([MHA, XMMA_F16])
+    assert tb.fp32_accumulation_screen([_k(LAYER_NORM), _k(XMMA_F32, 3)])["passed"] is False
+    pytorch = "void at::native::vectorized_elementwise_kernel<4, at::native::AddFunctor<float>>"
+    screen = tb.fp32_accumulation_screen([_k(XMMA_F32, 4), _k(pytorch)])
+    assert screen["passed"] is False and screen["pytorch_kernels"] == [pytorch]
+    assert tb.fp32_accumulation_screen([])["passed"] is False
+
+
+def test_exported_products(tmp_path):
+    """T13.9: every MatMul and Gemm of the fp32-product graph has fp32 inputs and output, the graph
+    keeps fp16 at its edges, the fp16 graph's products are fp16, and block_forward with
+    product_dtype=float32 stores every tensor of the block in fp16."""
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("onnx")
+    pytest.importorskip("onnxscript")
+    tb = _bench()
+    heads = 2
+    dims = {"batch": 2, "seq": 8, "heads": heads, "head_dim": 4, "ff": 16}
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    x, p = tb.make_inputs(13009, **dims)
+    x, p = x.to(device), {name: w.to(device) for name, w in p.items()}
+    parts: dict = {}
+    with torch.inference_mode():
+        y = tb.block_forward(x, p, heads=heads, parts=parts, product_dtype=torch.float32)
+    assert y.dtype == torch.float16
+    stored = ("h", "q", "k", "v", "a", "h2", "g")
+    assert {name: parts[name].dtype for name in stored} == dict.fromkeys(stored, torch.float16)
+    found = {}
+    for label, product_dtype in (("f32", torch.float32), ("f16", None)):
+        path = tmp_path / f"block-{label}.onnx"
+        module = tb._block_module(p, heads=heads, product_dtype=product_dtype)
+        tb.export_onnx(module, (x,), path, ["x"], ["y"])
+        found[label] = tb.product_types(path)
+    f32 = found["f32"]
+    print(f"fp32 graph: {f32}")
+    assert f32["inputs"] == {"x": "FLOAT16"} and f32["outputs"] == {"y": "FLOAT16"}
+    assert len(f32["products"]) >= 6
+    for product in f32["products"]:
+        assert set(product["inputs"]) == {"FLOAT"} and product["output"] == "FLOAT", product
+    f16 = found["f16"]
+    assert len(f16["products"]) >= 6
+    assert all(product["output"] == "FLOAT16" for product in f16["products"]), f16
+
+
+@pytest.mark.gpu
+def test_f32acc_engine():
+    """T13.10: the second block engine against the fp64 key, PyTorch's fp16 run as the control,
+    with the first engine's rule; one call's kernels pass the screen of the amendment."""
+    torch = pytest.importorskip("torch")
+    trt = pytest.importorskip("tensorrt_bindings")
+    tb = _bench()
+    engine = _engine_ready(tb, "block", trt, tb.engine_dir_f32acc())
+    _, p = tb.make_inputs(tb.SEED)  # the weights the engine holds
+    p = {k: v.cuda() for k, v in p.items()}
+    x = tb.make_x(13010).cuda()
+    stream = torch.cuda.Stream()
+    calls = tb.BlockCalls(engine, x, p, stream)
+    shape = (tb.BATCH, tb.SEQ, tb.MODEL_DIM)
+    assert calls.runner.io() == [("x", "input", "HALF", shape), ("y", "output", "HALF", shape)]
+    with torch.cuda.stream(stream):
+        y_trt = calls.trt().clone()
+        y_torch = calls.torch_eager()
+        kernels = tb.kernels_of(calls.trt, torch)
+    stream.synchronize()
+    ref = tb.reference_block(x, p)
+    trt_err, torch_err = tb.error_stats(y_trt, ref), tb.error_stats(y_torch, ref)
+    verdict = tb.block_verdict(trt_err, torch_err)
+    screen = tb.fp32_accumulation_screen(kernels)
+    print(f"TensorRT, products in fp32 {trt_err}, PyTorch fp16 {torch_err}: {verdict}")
+    print(f"screen: {screen}")
+    assert verdict["valid"], verdict
+    assert screen["passed"], screen
+
+
+F32ACC_RUN = "locked-sm89"
+
+
+def test_f32acc_build_record():
+    """T13.11: the engine built by TensorRT 10.16.1.11 with no parser error, fp16 at its edges,
+    the TF32 flag recorded, and every product of its ONNX graph in fp32."""
+    build = _load("trt-block-f32acc-build.json", F32ACC_RUN)
+    assert build["status"] == "ok"
+    assert build["meta"]["tensorrt"] == "10.16.1.11"
+    engine = build["engines"]["block"]
+    assert engine["status"] == "ok" and engine["parser_errors"] == []
+    assert engine["layers"], "the inspector listed no layer"
+    assert {t["dtype"] for t in engine["inputs"] + engine["outputs"]} == {"HALF"}
+    assert isinstance(engine["tf32"], bool)
+    graph = engine["products"]
+    assert graph["inputs"] == {"x": "FLOAT16"} and graph["outputs"] == {"y": "FLOAT16"}
+    assert len(graph["products"]) >= 6
+    for product in graph["products"]:
+        assert set(product["inputs"]) == {"FLOAT"} and product["output"] == "FLOAT", product
+
+
+def test_f32acc_run_file():
+    """T13.11: the rows, the verdict and the screen recomputed from what the file records,
+    `accuracy_valid` and `checked`, the clocks and counters, and the engine of the build record."""
+    tb = _bench()
+    run = _load("trt-block-f32acc.json", F32ACC_RUN)
+    build = _load("trt-block-f32acc-build.json", F32ACC_RUN)
+    assert run["status"] == "ok"
+    meta = run["meta"]
+    engine_sha = build["engines"]["block"]["engine_sha256"]
+    assert meta["engines"]["block"]["engine_sha256"] == engine_sha
+    for key in ("clocks_before", "clocks_after", "clock_events_before", "clock_events_after"):
+        assert meta.get(key) and "[X]" not in meta[key], f"meta.{key} = {meta.get(key)!r}"
+    locked_sm = _load("gpu-trace.json", F32ACC_RUN)["sm_mhz_busy"]["max"]
+    for key in ("clocks_before", "clocks_after"):
+        assert _sm_and_mem_mhz(meta[key]) == (locked_sm, 6251), f"{key} = {meta[key]}"
+    assert meta["tensorrt"] == "10.16.1.11"
+    rows = run["rows"]
+    assert sorted((r["part"], r["version"]) for r in rows) == [
+        ("block", "torch_eager"),
+        ("block", "trt_f32acc"),
+    ]
+    for row in rows:
+        assert row["iters"] == 50, row
+        values = [row[key] for key in QUARTILE_KEYS]
+        assert values == sorted(values), row
+        assert row["kernels"], f"{row['version']}: no kernel listed"
+    acc = run["accuracy"]
+    verdict = tb.block_verdict(acc["trt_f32acc"], acc["torch_eager"])
+    assert acc["verdict"] == verdict
+    engine_row = next(r for r in rows if r["version"] == "trt_f32acc")
+    control_row = next(r for r in rows if r["version"] == "torch_eager")
+    screen = tb.fp32_accumulation_screen(engine_row["kernels"])
+    assert run["screen"] == screen
+    assert engine_row["accuracy_valid"] is verdict["valid"]
+    assert engine_row["checked"] is (verdict["valid"] and screen["passed"])
+    assert control_row["checked"] is verdict["control_valid"]
+
+
+def test_f32acc_trace():
+    """T13.11 (T7.7, T7.8): the trace around the run: no throttled sample, every busy sample at the
+    locked SM clock and at memory 6251 MHz."""
+    locked_sm = _load("gpu-trace.json", F32ACC_RUN)["sm_mhz_busy"]["max"]
+    s = _load("gpu-trace-trt-block-f32acc.json", F32ACC_RUN)
+    assert s["throttled_samples"] == 0
+    assert s["sm_mhz_busy"]["samples"] > 0
+    assert s["sm_mhz_busy"]["min"] == s["sm_mhz_busy"]["max"] == locked_sm
+    csv = RESULTS / F32ACC_RUN / "gpu-trace-trt-block-f32acc.csv"
+    busy = [
+        x for x in gpu_trace.parse(csv.read_text()) if x["utilization_pct"] >= gpu_trace.BUSY_PCT
+    ]
+    assert busy and all(x["mem_mhz"] == 6251 for x in busy)
