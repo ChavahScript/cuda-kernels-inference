@@ -113,6 +113,19 @@ Every kernel number up to this step came from `compute_75` PTX that the driver c
 - [x] README tables read the `sm_89` runs, and a row that fails T7.2 is shown as `[X]`; the before-and-after in README, KERNELS, INFERENCE and LOG
 - [x] clocks reset at the end of the step (LOG)
 
+## M12. A second block engine with every product in fp32 (SPEC 15, amendment of 2026-12-13)
+
+The owner's decision of 2026-12-07: one second TensorRT engine of the block with fp32 accumulation, because the first fails check 1. Specified after the first engine's result was seen, and before this engine was exported, built or timed; one variant, no tuning after its result. Run log: [LOG.md](../LOG.md).
+
+- [ ] SPEC 15 amendment of 2026-12-13, SPEC 10 and 11 rows, T13.8 to T13.11 and two planted bugs written before the code
+- [ ] T13.8 to T13.11 committed first and failing against a stub, on the Mac and on the GPU host
+- [ ] `bench/trt_block.py build-f32acc` and `run-f32acc`, the screen, `products`; `scripts/results.py` rows
+- [ ] the engine built with the clocks locked — `results/locked-sm89/trt-block-f32acc-build.json`
+- [ ] check 1 and the kernel screen, then the locked timing with its trace — `results/locked-sm89/trt-block-f32acc.json`, `gpu-trace-trt-block-f32acc.json` (T13.10, T13.11)
+- [ ] the planted bugs caught — `results/planted.txt`
+- [ ] README rows through `scripts/results.py`, INFERENCE, LOG
+- [ ] clocks reset at the end
+
 ## Not done
 
 Out of scope from the start, so that what is built is right:
@@ -128,7 +141,7 @@ Out of scope from the start, so that what is built is right:
 - Any comparison with other GPUs; all numbers are from one L4.
 - The one-block softmax of SPEC 2 is unchanged and still reads a long row three times (slow at 2048x32768 fp32, `results/softmax.json`); long rows go to the split-row kernel of SPEC 14 instead.
 - Long-row softmax (SPEC 14): 16-byte vector loads, a profile of why its fp16 rows stay below the copy bandwidth at 810 MHz, and a group size for GPUs whose L2 is not 48 MiB.
-- Transformer block (SPEC 15): a TensorRT engine with fp32 accumulation forced through the graph's types, which would need its own specification because SPEC 15 fixed the export before the run; a causal mask; other shapes, batch sizes and sequence lengths; an unlocked run; `torch.compile` and CUDA graphs for PyTorch; TensorRT through ONNX Runtime for the block; INT8 and FP8; TensorRT engines of the GEMMs alone; what TensorRT's fused attention kernel computes in fp16. A whole block on this repository's kernels would need GELU, add, head-transpose and fp32-to-fp16 kernels that it does not have.
+- Transformer block (SPEC 15): beyond the one engine with every product in fp32 (M12), any other variant of it (TF32 off, another optimisation level, other cast placements); a causal mask; other shapes, batch sizes and sequence lengths; an unlocked run; `torch.compile` and CUDA graphs for PyTorch; TensorRT through ONNX Runtime for the block; INT8 and FP8; TensorRT engines of the GEMMs alone; what TensorRT's fused attention kernel computes in fp16. A whole block on this repository's kernels would need GELU, add, head-transpose and fp32-to-fp16 kernels that it does not have.
 - TensorRT 11 (PyPI listed 11.5.0.63 on 2026-12-07): not tried; SPEC 15 reused 10.16.1.11.
 - Long-row softmax with unlocked clocks: why the split kernel runs at 105.76 to 107.66 % of copy at three shapes (`results/unlocked-sm89/softmax-long.json`), above T7.2's 105 % and below the read kernel. Not examined: Nsight Compute's DRAM counters at the unlocked clock, and a copy kernel that reads and then writes a 12 MiB group, like the split kernel, as a second reference. Until then README does not show those rows.
 - Nsight Compute profiles (SPEC 8, `results/ncu/`) of the `sm_89` build: the committed ones are from the `compute_75` build, T4.5 (v4 uses tensor cores) included.
