@@ -491,6 +491,35 @@ def test_trtllm_rows_say_not_completed(tmp_path):
     assert cells[2:9] == ["[X]"] * 7
 
 
+def test_trtllm_label_follows_each_checkpoint(tmp_path):
+    """T14.6: with a status per checkpoint in the record, only the checkpoint that did not complete
+    says so; a checkpoint that ran keeps its numbers and its plain label (SPEC 16: BF16 and FP8 are
+    started one after the other, so one can fail while the other runs)."""
+    root = tmp_path / NEMO
+    root.mkdir(parents=True)
+    record = {
+        "status": "not completed",
+        "checkpoints": {
+            "nemotron-bf16": {"status": "not completed"},
+            "nemotron-fp8": {"status": "completed"},
+        },
+    }
+    (root / "trtllm.json").write_text(json.dumps(record))
+    _verdict(tmp_path, passed=True)
+    row = {"concurrency": 1, "ttft_ms_median": 250.0, "output_tok_s": 25.0}
+    row |= {"decode_tok_s_median": 25.5, "max_running": None, "checked": True}
+    for clocks in ("locked", "stock"):
+        path = root / f"q1-trtllm-nemotron-fp8-{clocks}.json"
+        path.write_text(json.dumps({"rows": [row]}))
+    table = results.build_table(tmp_path)
+    bf16 = _line(table, "| TensorRT-LLM 1.3.0, BF16 (not completed) | 1 |")
+    assert bf16[2:9] == ["[X]"] * 7
+    fp8 = _line(table, "| TensorRT-LLM 1.3.0, FP8 (NVIDIA's checkpoint) | 1 |")
+    assert fp8[2:8] == ["250.0", "25.0", "25.5", "250.0", "25.0", "25.5"]
+    fp8_lines = [ln for ln in table.splitlines() if "TensorRT-LLM 1.3.0, FP8" in ln]
+    assert len(fp8_lines) == 3 and not any("(not completed)" in ln for ln in fp8_lines)
+
+
 def test_q2_rows(tmp_path):
     """T14.6: items right of 1319, accuracy, answers cut at 2048 tokens, drop and verdict."""
     root = tmp_path / NEMO
