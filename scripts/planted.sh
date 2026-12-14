@@ -29,7 +29,7 @@ cases=(
   "softmax-long-masked-chunk-nan:test_softmax_long"
   "trt-block-head-split:py:tests/py/test_trt_block.py::test_block_matches_a_loop_implementation"
   "trt-block-gelu-tanh:py:tests/py/test_trt_block.py::test_block_matches_a_loop_implementation"
-  "trt-block-runner-falls-back:py:tests/py/test_trt_block.py::test_block_engine"
+  "trt-block-runner-falls-back:py:tests/py/test_trt_block.py::test_block_engine_kernels"
   "trt-block-f32acc-fc1-in-fp16:py:tests/py/test_trt_block.py::test_exported_products"
   "trt-block-f32acc-screen-ignores-accumulator:py:tests/py/test_trt_block.py::test_fp32_accumulation_names"
 )

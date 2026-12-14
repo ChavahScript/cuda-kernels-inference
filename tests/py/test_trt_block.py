@@ -2,7 +2,9 @@
 
 T13.1-T13.3 and T13.7 run anywhere, CI included (no torch). T13.4 needs torch, a CPU is enough.
 T13.5 and T13.6 need the GPU host with the `trt` group: they skip only when tensorrt_bindings
-cannot be imported, and with TensorRT installed a missing engine fails.
+cannot be imported, and with TensorRT installed a missing engine fails. Each is a kernel screen,
+which must pass, and an accuracy check that the first engines fail as recorded, marked
+xfail(strict=True) for that reason only (TESTING 13, 2026-12-13).
 T13.8 to T13.11 (2026-12-13): the second block engine of SPEC 15's amendment of 2026-12-13, every
 matrix product in fp32. T13.8 and T13.11 run anywhere; T13.9 needs torch, onnx and onnxscript;
 T13.10 needs the GPU host with the `trt` group, as T13.5.
@@ -178,11 +180,25 @@ def _engine_ready(tb, name: str, trt, directory: Path | None = None) -> Path:
     return engine
 
 
-@pytest.mark.gpu
-def test_block_engine():
-    """T13.5: the block engine against the fp64 key, PyTorch's fp16 run as the control."""
-    torch = pytest.importorskip("torch")
-    trt = pytest.importorskip("tensorrt_bindings")
+class FirstEngineFailsItsCheck(AssertionError):
+    """A first engine failing its accuracy check for the recorded reason: the one failure the
+    xfail marks of T13.5 and T13.6 expect. Any other failure, a missing engine included, fails."""
+
+
+BLOCK_ENGINE_FAILS = (
+    "the first block engine fails SPEC 15's check 1: its RMS error is 2.72 times PyTorch's fp16 "
+    "error on the benchmark input, limit 2 (largest error 1.88 times, within); "
+    "results/locked/trt-block.json"
+)
+ATTENTION_ENGINE_FAILS = (
+    "the attention engine is outside SPEC 5's tolerance 3e-3 + 3e-3*|ref|: largest error 9.396e-3 "
+    "on the benchmark input (results/locked/trt-block.json), 1.128e-2 on this test's (LOG)"
+)
+
+
+def _block_engine_call(torch, trt):
+    """T13.5's set-up: the engine checked against its record, x of seed 13005, one call of the
+    engine and of `torch_eager`, and the kernels of one engine call."""
     tb = _bench()
     engine = _engine_ready(tb, "block", trt)
     _, p = tb.make_inputs(tb.SEED)  # the weights the engine holds
@@ -197,21 +213,41 @@ def test_block_engine():
         y_torch = calls.torch_eager()
         kernels = tb.kernels_of(calls.trt, torch)
     stream.synchronize()
-    ref = tb.reference_block(x, p)
-    trt_err, torch_err = tb.error_stats(y_trt, ref), tb.error_stats(y_torch, ref)
-    verdict = tb.block_verdict(trt_err, torch_err)
-    print(f"TensorRT {trt_err}, PyTorch fp16 {torch_err}: {verdict}")
-    assert verdict["valid"], verdict
+    return tb, x, p, y_trt, y_torch, kernels
+
+
+@pytest.mark.gpu
+def test_block_engine_kernels():
+    """T13.5, SPEC 15 check 3: one call of the block engine launches kernels, none of them
+    PyTorch's. Must pass; it catches a runner that falls back to PyTorch (TESTING 11)."""
+    torch = pytest.importorskip("torch")
+    trt = pytest.importorskip("tensorrt_bindings")
+    tb, *_, kernels = _block_engine_call(torch, trt)
     assert kernels, "the profiler saw no kernel in the TensorRT call"
     pytorch_kernels = [k["name"] for k in kernels if tb.is_pytorch_kernel(k["name"])]
     assert not pytorch_kernels, f"PyTorch kernels in the TensorRT call: {pytorch_kernels}"
 
 
 @pytest.mark.gpu
-def test_attention_engine():
-    """T13.6: the attention engine against F.scaled_dot_product_attention in fp64 (SPEC 5)."""
+@pytest.mark.xfail(raises=FirstEngineFailsItsCheck, strict=True, reason=BLOCK_ENGINE_FAILS)
+def test_block_engine():
+    """T13.5, SPEC 15 check 1: the block engine against the fp64 key, PyTorch's fp16 run as the
+    control. Expected to fail for its RMS error with a valid control, and only for that."""
     torch = pytest.importorskip("torch")
     trt = pytest.importorskip("tensorrt_bindings")
+    tb, x, p, y_trt, y_torch, _ = _block_engine_call(torch, trt)
+    ref = tb.reference_block(x, p)
+    trt_err, torch_err = tb.error_stats(y_trt, ref), tb.error_stats(y_torch, ref)
+    verdict = tb.block_verdict(trt_err, torch_err)
+    print(f"TensorRT {trt_err}, PyTorch fp16 {torch_err}: {verdict}")
+    rms_reason = "RMS error above twice the control's"  # the reason recorded in trt-block.json
+    if verdict["control_valid"] and rms_reason in verdict["reasons"]:
+        raise FirstEngineFailsItsCheck(verdict)
+    assert verdict["valid"], verdict
+
+
+def _attention_engine_call(torch, trt):
+    """T13.6's set-up: the engine checked, q, k, v of seed 13006, one call and its kernels."""
     tb = _bench()
     engine = _engine_ready(tb, "attention", trt)
     q, k, v = (t.cuda() for t in tb.make_qkv(13006))
@@ -228,6 +264,28 @@ def test_attention_engine():
         o = calls.trt().clone()
         kernels = tb.kernels_of(calls.trt, torch)
     stream.synchronize()
+    return tb, q, k, v, o, kernels
+
+
+@pytest.mark.gpu
+def test_attention_engine_kernels():
+    """T13.6: one call of the attention engine launches kernels, none of them PyTorch's."""
+    torch = pytest.importorskip("torch")
+    trt = pytest.importorskip("tensorrt_bindings")
+    tb, *_, kernels = _attention_engine_call(torch, trt)
+    assert kernels, "the profiler saw no kernel in the TensorRT call"
+    pytorch_kernels = [kn["name"] for kn in kernels if tb.is_pytorch_kernel(kn["name"])]
+    assert not pytorch_kernels, f"PyTorch kernels in the TensorRT call: {pytorch_kernels}"
+
+
+@pytest.mark.gpu
+@pytest.mark.xfail(raises=FirstEngineFailsItsCheck, strict=True, reason=ATTENTION_ENGINE_FAILS)
+def test_attention_engine():
+    """T13.6: the attention engine against F.scaled_dot_product_attention in fp64 (SPEC 5).
+    Expected to fail with finite outputs outside the tolerance, and only for that."""
+    torch = pytest.importorskip("torch")
+    trt = pytest.importorskip("tensorrt_bindings")
+    tb, q, k, v, o, _ = _attention_engine_call(torch, trt)
     ref = tb.reference_attention(q, k, v)
     own = torch.nn.functional.scaled_dot_product_attention(q, k, v).double()  # printed, not checked
     print(
@@ -235,8 +293,9 @@ def test_attention_engine():
         f"PyTorch fp16 {(own - ref).abs().max().item():.3e}"
     )
     assert torch.isfinite(o).all()
-    assert torch.all((o.double() - ref).abs() <= 3e-3 + 3e-3 * ref.abs())
-    assert kernels and not any(tb.is_pytorch_kernel(kn["name"]) for kn in kernels)
+    within = bool(torch.all((o.double() - ref).abs() <= 3e-3 + 3e-3 * ref.abs()))
+    if not within:
+        raise FirstEngineFailsItsCheck("outside 3e-3 + 3e-3*|ref|")
 
 
 # --- T13.7: the committed results -------------------------------------------------------------
