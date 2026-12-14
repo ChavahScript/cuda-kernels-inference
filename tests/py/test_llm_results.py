@@ -5,6 +5,10 @@ recorded requests; the locked runs held 810 and 6251 MHz (T7.7's condition on th
 and on the trace). Q2: 1319 items, scored again with T14.1's scorer, and the verdict recomputed with
 T14.2's rule. Q3: C, the bytes per request and both checks recomputed with T14.4's functions, and
 the control's verdict. These tests fail until the runs of SPEC 16 are committed.
+
+Added on 2026-12-14, after the runs (TESTING T14.7): TensorRT-LLM's FP8 Q1 files and their traces,
+the BF16 repeat of Q2 and its comparison, the control file's own C, bytes and checks, vLLM's bytes
+per request, and `outputs_ok` recomputed from each check's answers instead of the recorded flag.
 """
 
 from __future__ import annotations
@@ -25,9 +29,18 @@ Q1_VLLM = [
     for checkpoint in ("nemotron-bf16", "nemotron-fp8")
     for clocks in ("locked", "stock")
 ]
+# TensorRT-LLM ran the FP8 checkpoint only; BF16 did not start (trtllm.json).
+Q1_TRTLLM = [f"q1-trtllm-nemotron-fp8-{clocks}" for clocks in ("locked", "stock")]
+Q1_FILES = Q1_VLLM + Q1_TRTLLM
 Q2_FILES = ["q2-nemotron-bf16", "q2-nemotron-fp8"]
+Q2_REPEAT = "q2-nemotron-bf16-repeat"
 Q3_MODELS = ["nemotron-bf16", "qwen3-8b"]
 Q3_LENGTHS = [1024, 2048, 4096, 8192, 16384]
+Q3_TAIL = 16  # SPEC 16: each request of a check of C asks for 16 output tokens
+# (file, model, output length, weights): the ten dummy-weight servers, then the control.
+Q3_FILES = [
+    (f"q3-{model}-{length}", model, length, "dummy") for model in Q3_MODELS for length in Q3_LENGTHS
+] + [("q3-nemotron-bf16-real-16384", "nemotron-bf16", 16384, "real")]
 META_CLOCK_KEYS = ("clocks_before", "clocks_after", "clock_events_before", "clock_events_after")
 
 
@@ -43,7 +56,7 @@ def _sm_and_mem_mhz(clocks: str) -> tuple[int, int]:
     return sm, mem
 
 
-@pytest.mark.parametrize("name", Q1_VLLM)
+@pytest.mark.parametrize("name", Q1_FILES)
 def test_q1_levels_are_complete_and_checked(name):
     data = _load(name)
     rows = data["rows"]
@@ -54,7 +67,7 @@ def test_q1_levels_are_complete_and_checked(name):
         assert row["checked"] is metrics.level_check(level, OUTPUT_TOKENS), (name, row)
 
 
-@pytest.mark.parametrize("name", Q1_VLLM + Q2_FILES)
+@pytest.mark.parametrize("name", Q1_FILES + Q2_FILES + [Q2_REPEAT])
 def test_meta_records_clocks_and_clock_events(name):
     meta = _load(name)["meta"]
     for key in META_CLOCK_KEYS:
@@ -62,7 +75,7 @@ def test_meta_records_clocks_and_clock_events(name):
         assert value and "[X]" not in value, f"{name}: meta.{key} = {value!r}"
 
 
-@pytest.mark.parametrize("name", [n for n in Q1_VLLM if n.endswith("-locked")])
+@pytest.mark.parametrize("name", [n for n in Q1_FILES if n.endswith("-locked")])
 def test_locked_runs_held_the_clock(name):
     meta = _load(name)["meta"]
     for key in ("clocks_before", "clocks_after"):
@@ -74,6 +87,14 @@ def test_locked_runs_held_the_clock(name):
     assert trace["mem_mhz"] == {"min": LOCKED_MEM_MHZ, "max": LOCKED_MEM_MHZ}
 
 
+@pytest.mark.parametrize("name", Q1_FILES)
+def test_q1_runs_have_a_trace(name):
+    """SPEC 16: every Q1 run has a trace, summarised by scripts/gpu_trace.py."""
+    assert (NEMO / f"gpu-trace-{name}.csv").is_file()
+    trace = _load(f"gpu-trace-{name}")
+    assert trace["parts"] >= 1 and trace["samples"] > 0
+
+
 def test_trtllm_has_rows_or_a_record():
     rows = list(NEMO.glob("q1-trtllm-*.json"))
     record = NEMO / "trtllm.json"
@@ -82,7 +103,7 @@ def test_trtllm_has_rows_or_a_record():
         assert json.loads(record.read_text())["status"] == "not completed"
 
 
-@pytest.mark.parametrize("name", Q2_FILES)
+@pytest.mark.parametrize("name", Q2_FILES + [Q2_REPEAT])
 def test_q2_file_is_scored_by_the_rule(name):
     data = _load(name)
     rows = data["rows"]
@@ -101,22 +122,43 @@ def test_q2_verdict_is_the_rule_applied():
     assert {key: recorded[key] for key in again} == json.loads(json.dumps(again))
 
 
-@pytest.mark.parametrize("model", Q3_MODELS)
-@pytest.mark.parametrize("length", Q3_LENGTHS)
-def test_q3_file_is_the_rule_applied(model, length):
-    data = _load(f"q3-{model}-{length}")
+def test_q2_repeat_is_the_rule_applied():
+    first, repeat = (_load(name)["rows"] for name in (Q2_FILES[0], Q2_REPEAT))
+    recorded = _load("q2-repeat")
+    again = gsm8k.compare_repeat(first, repeat)
+    assert {key: recorded[key] for key in again} == again
+
+
+def _outputs_ok(check: dict, k: int) -> bool:
+    """SPEC 16: K answers, each HTTP 200 with 16 completion tokens (not the recorded flag)."""
+    statuses, tokens = check["statuses"], check["completion_tokens"]
+    return (
+        check["requests"] == len(statuses) == len(tokens) == k
+        and all(status == 200 for status in statuses)
+        and all(t == Q3_TAIL for t in tokens)
+    )
+
+
+@pytest.mark.parametrize(("name", "model", "length", "weights"), Q3_FILES)
+def test_q3_file_is_the_rule_applied(name, model, length, weights):
+    data = _load(name)
+    assert data["model"] == model and data["meta"]["weights"] == weights
     assert data["output_tokens"] == length and data["prompt_tokens"] == PROMPT_TOKENS
-    assert data["capacity"] == capacity.capacity(data["log"]["max_concurrency"])
+    log = data["log"]
+    assert data["capacity"] == capacity.capacity(log["max_concurrency"])
     tokens = PROMPT_TOKENS + length
-    assert data["log"]["max_model_len"] == tokens
+    assert log["max_model_len"] == tokens
     assert data["bytes_per_request_config"] == capacity.bytes_per_request(data["config"], tokens)
+    pool_per_request = log["kv_cache_gib"] * 2**30 / log["max_concurrency"]
+    assert data["bytes_per_request_vllm"] == pytest.approx(pool_per_request, rel=1e-12)
     c = data["capacity"]
     if c == 0:
         assert data["verified"] is False
         return
     fits, limit = data["check_c"], data["check_c_plus_1"]
+    assert limit["requests"] == c + 1
     before, after = fits["preemptions_before"], fits["preemptions_after"]
-    f = capacity.fits_verdict(c, fits["samples"], before, after, fits["outputs_ok"])
+    f = capacity.fits_verdict(c, fits["samples"], before, after, _outputs_ok(fits, c))
     lim = capacity.limit_verdict(
         c, limit["samples"], limit["preemptions_before"], limit["preemptions_after"]
     )
@@ -132,3 +174,10 @@ def test_q3_control_is_the_rule_applied():
         {"kv_cache_gib": real["log"]["kv_cache_gib"], "capacity": real["capacity"]},
     )
     assert real["control"]["passed"] is again["passed"]
+    recorded = real["control"]
+    assert (recorded["capacity_dummy"], recorded["capacity_real"]) == (
+        again["capacity_dummy"],
+        again["capacity_real"],
+    )
+    assert recorded["pool_ratio"] == pytest.approx(again["pool_ratio"], rel=1e-12)
+    assert recorded["dummy_file"] == "q3-nemotron-bf16-16384.json"
