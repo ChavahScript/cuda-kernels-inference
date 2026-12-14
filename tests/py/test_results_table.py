@@ -391,3 +391,159 @@ def test_locked_inference_table(tmp_path):
         "| GPU, CUDA provider | [X] | [X] | [X] | [X] | [X] "
         "| `results/locked/inference-cuda.json` |" in results.build_table(tmp_path)
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# TESTING T14.6: the three tables of SPEC 16 (Nemotron Nano 2), read from results/nemotron/.
+
+NEMO = "nemotron"
+
+
+def _q1(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"meta": {}, "rows": rows, "requests": []}))
+
+
+def _level(c: int, ttft: float, out: float, dec: float, running: int | None, checked=True) -> dict:
+    return {
+        "concurrency": c,
+        "requests": max(8, 4 * c),
+        "ttft_ms_median": ttft,
+        "output_tok_s": out,
+        "decode_tok_s_median": dec,
+        "max_running": running,
+        "checked": checked,
+    }
+
+
+def _q1_pair(root: Path, engine: str, checkpoint: str, scale: float = 1.0) -> None:
+    for clocks, k in (("locked", 1.0), ("stock", 0.5)):
+        rows = [_level(c, 100.0 * c * k * scale, 10.0 * c / k, 12.34 / k, c) for c in (1, 8, 32)]
+        _q1(root / NEMO / f"q1-{engine}-{checkpoint}-{clocks}.json", rows)
+
+
+def _line(table: str, start: str) -> list[str]:
+    hits = [ln for ln in table.splitlines() if ln.startswith(start)]
+    assert len(hits) == 1, (start, hits)
+    return [c.strip() for c in hits[0].split("|")[1:-1]]
+
+
+def test_nemotron_tables_without_files(tmp_path):
+    """T14.6: an empty results directory gives [X] in the three tables of SPEC 16."""
+    table = results.build_table(tmp_path)
+    cells = _line(table, "| vLLM 0.35.0, BF16 | 1 |")
+    assert cells[2:9] == ["[X]"] * 7
+    assert _line(table, "| BF16 |")[1:3] == ["[X]", "[X]"]
+    q3 = _line(table, "| 1024 + 16384 |")
+    assert q3[1:5] == ["[X]"] * 4
+
+
+def test_q1_rows_locked_and_stock(tmp_path):
+    """T14.6: TTFT, output tokens per second and decode speed, locked then stock; most running."""
+    _q1_pair(tmp_path, "vllm", "nemotron-bf16")
+    table = results.build_table(tmp_path)
+    cells = _line(table, "| vLLM 0.35.0, BF16 | 8 |")
+    assert cells[2:9] == ["800.0", "80.0", "12.3", "400.0", "160.0", "24.7", "8"]
+    assert cells[9] == "`q1-vllm-nemotron-bf16-*.json`"
+
+
+def test_q1_unchecked_level_is_not_shown(tmp_path):
+    """T14.6: a level with checked false shows [X] in its clock group only."""
+    _q1_pair(tmp_path, "vllm", "nemotron-bf16")
+    path = tmp_path / NEMO / "q1-vllm-nemotron-bf16-locked.json"
+    data = json.loads(path.read_text())
+    data["rows"][0]["checked"] = False
+    path.write_text(json.dumps(data))
+    cells = _line(results.build_table(tmp_path), "| vLLM 0.35.0, BF16 | 1 |")
+    assert cells[2:5] == ["[X]"] * 3
+    assert cells[5:8] == ["50.0", "20.0", "24.7"]
+
+
+def _verdict(root: Path, passed: bool) -> None:
+    (root / NEMO).mkdir(parents=True, exist_ok=True)
+    verdict = {"drop_items": 30 if not passed else 10, "limit_items": 26, "passed": passed}
+    verdict |= {"drop_pct": 2.2745 if not passed else 0.7582}
+    (root / NEMO / "q2-verdict.json").write_text(json.dumps(verdict))
+
+
+def test_fp8_rows_need_q2_to_pass(tmp_path):
+    """T14.6 and SPEC 16: FP8 speed only with a passing Q2 verdict."""
+    _q1_pair(tmp_path, "vllm", "nemotron-fp8")
+    label = "| vLLM 0.35.0, FP8 (NVIDIA's checkpoint)"
+    missing = _line(results.build_table(tmp_path), label)  # no verdict yet
+    assert missing[2:9] == ["[X]"] * 7
+    _verdict(tmp_path, passed=False)
+    hidden = _line(results.build_table(tmp_path), label)
+    assert "FP8 outside Q2's limit: not shown" in hidden[0]
+    assert hidden[2:9] == ["[X]"] * 7
+    _verdict(tmp_path, passed=True)
+    shown = _line(results.build_table(tmp_path), label + " | 32 |")
+    assert shown[2:9] == ["3200.0", "320.0", "12.3", "1600.0", "640.0", "24.7", "32"]
+
+
+def test_trtllm_rows_say_not_completed(tmp_path):
+    """T14.6: TensorRT-LLM's rows are [X] and say so when its record is `not completed`."""
+    (tmp_path / NEMO).mkdir(parents=True)
+    (tmp_path / NEMO / "trtllm.json").write_text(json.dumps({"status": "not completed"}))
+    cells = _line(results.build_table(tmp_path), "| TensorRT-LLM 1.3.0, BF16 (not completed) | 1 |")
+    assert cells[2:9] == ["[X]"] * 7
+
+
+def test_q2_rows(tmp_path):
+    """T14.6: items right of 1319, accuracy, answers cut at 2048 tokens, drop and verdict."""
+    root = tmp_path / NEMO
+    root.mkdir(parents=True)
+    for name, correct, cut in (("nemotron-bf16", 1180, 2), ("nemotron-fp8", 1170, 3)):
+        summary = {"items": 1319, "correct": correct, "accuracy_pct": 100 * correct / 1319}
+        (root / f"q2-{name}.json").write_text(json.dumps(summary | {"finish_length": cut}))
+    _verdict(tmp_path, passed=True)
+    table = results.build_table(tmp_path)
+    assert _line(table, "| BF16 |")[1:6] == ["1180 of 1319", "89.46 %", "2", "", "reference"]
+    fp8 = _line(table, "| FP8 (NVIDIA's checkpoint) |")
+    drop = "10 items (0.76 points), limit 26"
+    assert fp8[1:6] == ["1170 of 1319", "88.70 %", "3", drop, "passes"]
+    _verdict(tmp_path, passed=False)
+    assert _line(results.build_table(tmp_path), "| FP8 (NVIDIA's checkpoint) |")[5] == "fails"
+
+
+def test_q2_repeat_row(tmp_path):
+    """T14.6: the BF16 repeat is information, compared with the first BF16 run."""
+    root = tmp_path / NEMO
+    root.mkdir(parents=True)
+    summary = {"items": 1319, "correct": 1179, "accuracy_pct": 100 * 1179 / 1319}
+    summary["finish_length"] = 2
+    (root / "q2-nemotron-bf16-repeat.json").write_text(json.dumps(summary))
+    repeat = {"a_correct": 1180, "b_correct": 1179, "verdict_changed": 9, "same_response": 1200}
+    (root / "q2-repeat.json").write_text(json.dumps(repeat))
+    cells = _line(results.build_table(tmp_path), "| BF16, repeat |")
+    drop = "1 item; 9 verdicts changed"
+    assert cells[1:6] == ["1179 of 1319", "89.39 %", "2", drop, "information"]
+
+
+def _q3(root: Path, model: str, length: int, c: int, verified: bool, b_cfg: int, b_vllm: float):
+    path = root / NEMO / f"q3-{model}-{length}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    row = {"output_tokens": length, "capacity": c, "verified": verified}
+    row |= {"bytes_per_request_config": b_cfg, "bytes_per_request_vllm": b_vllm}
+    path.write_text(json.dumps(row))
+
+
+def test_q3_rows_and_control(tmp_path):
+    """T14.6: MiB per request (configuration, vLLM), C and whether it was verified; the control."""
+    _q3(tmp_path, "nemotron-bf16", 2048, 16, True, 177_102_848, 180_000_000.0)
+    _q3(tmp_path, "qwen3-8b", 2048, 14, False, 452_984_832, 460_000_000.0)
+    table = results.build_table(tmp_path)
+    cells = _line(table, "| 1024 + 2048 |")
+    assert cells[1:5] == [
+        "168.9 MiB (vLLM 171.7 MiB)",
+        "16, verified",
+        "432.0 MiB (vLLM 438.7 MiB)",
+        "14, not verified",
+    ]
+    assert cells[5] == "`q3-*-2048.json`"
+    assert _line(table, "| Control: Nemotron with its real weights, 1024 + 16384 |")[1] == "[X]"
+    (tmp_path / NEMO / "q3-nemotron-bf16-real-16384.json").write_text(
+        json.dumps({"control": {"passed": False}})
+    )
+    control = _line(results.build_table(tmp_path), "| Control: Nemotron with its real weights")
+    assert control[1] == "fails"
