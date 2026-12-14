@@ -440,6 +440,15 @@ def _q1_level(data: dict | None, level: int) -> dict | None:
     return None
 
 
+def _trtllm_not_completed(record: dict | None, checkpoint: str) -> bool:
+    """SPEC 16: TensorRT-LLM's record; a status per checkpoint, if given, decides for that one."""
+    if not record:
+        return False
+    per = (record.get("checkpoints") or {}).get(checkpoint)
+    status = per.get("status") if isinstance(per, dict) else record.get("status")
+    return status == "not completed"
+
+
 def _q1_lines(results: Path) -> list[str]:
     run = results / NEMOTRON_RUN
     verdict = _load(run, "q2-verdict.json")
@@ -454,7 +463,7 @@ def _q1_lines(results: Path) -> list[str]:
             shown = False
             if verdict is not None:
                 label += " (FP8 outside Q2's limit: not shown)"
-        if engine == "trtllm" and trtllm and trtllm.get("status") == "not completed":
+        if engine == "trtllm" and _trtllm_not_completed(trtllm, checkpoint):
             label += " (not completed)"
         for level in Q1_LEVELS:
             cells = []
