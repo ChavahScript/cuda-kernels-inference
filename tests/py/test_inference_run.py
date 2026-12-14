@@ -293,11 +293,12 @@ def test_split_piece_with_another_first_provider_is_not_completed(harness, piece
 
 
 @pytest.mark.parametrize("after", [[CUDA, CPU], [CPU]], ids=["to-cuda", "to-cpu"])
-def test_split_piece_providers_changing_during_the_run_is_not_completed(harness, after):
-    """The decoder's session changes its providers after its first call; the other two do not."""
+@pytest.mark.parametrize("piece", PIECES)
+def test_split_piece_providers_changing_during_the_run_is_not_completed(harness, piece, after):
+    """One piece's session changes its providers after its first call; the other two do not."""
 
     def assign(name):
-        return [TRT, CPU], (after if name == "decoder" else None)
+        return [TRT, CPU], (after if name == piece else None)
 
     outcome, record = harness.main("trt-split", assign)
     assert_not_completed(record)
