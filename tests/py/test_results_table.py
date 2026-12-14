@@ -470,10 +470,12 @@ def test_fp8_rows_need_q2_to_pass(tmp_path):
     """T14.6 and SPEC 16: FP8 speed only with a passing Q2 verdict."""
     _q1_pair(tmp_path, "vllm", "nemotron-fp8")
     label = "| vLLM 0.35.0, FP8 (NVIDIA's checkpoint)"
-    missing = _line(results.build_table(tmp_path), label)  # no verdict yet
+    missing = _line(results.build_table(tmp_path), label + " | 1 |")  # no verdict yet
     assert missing[2:9] == ["[X]"] * 7
     _verdict(tmp_path, passed=False)
-    hidden = _line(results.build_table(tmp_path), label)
+    hidden = _line(
+        results.build_table(tmp_path), label + " (FP8 outside Q2's limit: not shown) | 1 |"
+    )
     assert "FP8 outside Q2's limit: not shown" in hidden[0]
     assert hidden[2:9] == ["[X]"] * 7
     _verdict(tmp_path, passed=True)
