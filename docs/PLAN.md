@@ -131,16 +131,16 @@ The owner's decision of 2026-12-07: one second TensorRT engine of the block with
 
 The owner's decision of 2026-12-13: serve NVIDIA's open Nemotron Nano 2 (9B) on the L4 and answer three questions: Q1 speed, Q2 FP8 against BF16 accuracy, Q3 cache memory against Qwen3-8B. Specified before any model was loaded on the GPU; one configuration per question, no tuning after a result. Run log: [LOG.md](../LOG.md).
 
-- [ ] SPEC 16, SPEC 10 and 11 rows, DATA.md, TESTING 14 and this milestone written before any model run
-- [ ] T14.1 to T14.7 committed first and failing against stubs
-- [ ] `llm/`: scoring, metrics, capacity, client, session script; `scripts/results.py` tables
-- [ ] Q1 with vLLM, BF16 and FP8, clocks locked and stock — `results/nemotron/q1-vllm-*.json` (T14.7)
-- [ ] Q2, BF16 and FP8, and the verdict against the limit of 26 items — `results/nemotron/q2-*.json`
-- [ ] Q3, both models at five lengths, the checks of C and the control — `results/nemotron/q3-*.json`
-- [ ] TensorRT-LLM in its box of 45 minutes: rows or `results/nemotron/trtllm.json`
+- [x] SPEC 16, SPEC 10 and 11 rows, DATA.md, TESTING 14 and this milestone written before any model run (9d0052b; amendment before any Q3 server, 6209380)
+- [x] T14.1 to T14.7 committed first and failing against stubs (db3a524: 78 failed)
+- [x] `llm/`: scoring, metrics, capacity, client, session script; `scripts/results.py` tables (3372cba)
+- [x] Q1 with vLLM, BF16 and FP8, clocks locked and stock — `results/nemotron/q1-vllm-*.json` (T14.7): every level checked, both locked runs held 810 and 6251 MHz
+- [x] Q2, BF16 and FP8, and the verdict against the limit of 26 items — `results/nemotron/q2-*.json`: 1208 and 1204 of 1319, FP8 passes
+- [x] Q3, both models at five lengths, the checks of C and the control — `results/nemotron/q3-*.json`: 7 of 10 counts verified, the control fails (INFERENCE)
+- [x] TensorRT-LLM in its box of 45 minutes: rows or `results/nemotron/trtllm.json`: BF16 did not start, FP8 ran Q1
 - [ ] the BF16 repeat of Q2, if the GPU time allows
 - [ ] README tables through `scripts/results.py`, INFERENCE, LOG
-- [ ] clocks reset at the end of every session
+- [x] clocks reset at the end of every session (`results/nemotron/clock-lock.txt`; the Q3 session's two reset lines were lost on the host, LOG)
 
 ## Not done
 
@@ -162,4 +162,4 @@ Out of scope from the start, so that what is built is right:
 - Long-row softmax with unlocked clocks: why the split kernel runs at 105.76 to 107.66 % of copy at three shapes (`results/unlocked-sm89/softmax-long.json`), above T7.2's 105 % and below the read kernel. Still open; narrowed on 2026-12-13 by Nsight Compute's DRAM counts with the clocks unlocked (`results/ncu/dram-sm89-unlocked.json`, LOG): at those shapes DRAM moves 2.1 to 5.5 % more bytes than the split kernel's byte count, but 15.7 % more than the copy kernel's, at 256 MiB and at 1 GiB, and the difference is in the writes (the split kernel's are 2.8 to 6.8 % below its output, the copy kernel's 16.1 to 16.4 % above). Counted in DRAM bytes per second, those split rows run at 94.4 to 96.5 % of the copy kernel. Not examined: why the copy kernel's DRAM traffic exceeds its byte count by about 16 %, in reads and in writes; why the split kernel's writes fall short of its output (at 810 MHz with the `compute_75` build its fp16 writes at 64x1048576 were 16.2 % above it); and a copy kernel that reads and then writes a 12 MiB group, like the split kernel, as a second reference. T7.2 is unchanged and README does not show those rows.
 - Nsight Compute profiles (SPEC 8, `results/ncu/`) of the `sm_89` build: the committed ones are from the `compute_75` build, T4.5 (v4 uses tensor cores) included.
 - T10.4 in CI: the `cuda-build` job compiles but runs no CTest, so the architecture is checked on the GPU host only.
-- Nemotron Nano 2 (SPEC 16): Qwen3-8B's real weights (Q3 measures memory with vLLM's dummy weights for both models, for lack of disk, with a control on Nemotron's real weights); Qwen3-8B's speed or accuracy; reasoning-on accuracy (the card recommends sampling there) and any benchmark but GSM8K, which the model card lists among the training data; vLLM's own FP8 conversion of the BF16 weights; an FP8 KV cache; the SSM state in BF16 (half of Nemotron's fixed state per request); prefix caching; other prompt and output lengths, other concurrency levels, an open-loop arrival rate; another `--gpu-memory-utilization` or `--max-num-seqs`; speculative decoding; a second GPU or another engine version.
+- Nemotron Nano 2 (SPEC 16): Qwen3-8B's real weights (Q3 measures memory with vLLM's dummy weights for both models, for lack of disk, with a control on Nemotron's real weights); Qwen3-8B's speed or accuracy; reasoning-on accuracy (the card recommends sampling there) and any benchmark but GSM8K, which the model card lists among the training data; vLLM's own FP8 conversion of the BF16 weights; an FP8 KV cache; the SSM state in BF16 (half of Nemotron's fixed state per request); prefix caching; other prompt and output lengths, other concurrency levels, an open-loop arrival rate; another `--gpu-memory-utilization` or `--max-num-seqs`; speculative decoding; a second GPU or another engine version. Found by the runs of 2026-12-14 and left open (each needs its own specification): a check of Q3's counts that holds the requests running long enough to overlap (the one of SPEC 16 could not show C at Nemotron's two longest lengths) or reads the cache's block usage; a control started cold, with real weights, at the longest length (the one run was a warm start); TensorRT-LLM's BF16 server with fewer sequences or the SSM state in BF16; TensorRT-LLM's FP8 outputs scored on GSM8K; its running and waiting counts from its own metrics.

@@ -1,6 +1,6 @@
-# Kokoro-82M inference: notes
+# Inference: notes
 
-What was done for [SPEC 9](SPEC.md#9-kokoro-82m-inference-cpu-against-gpu), what the files do, and what the results say. Every number below is in a committed results file named next to it.
+What was done for [SPEC 9](SPEC.md#9-kokoro-82m-inference-cpu-against-gpu) (Kokoro-82M) and [SPEC 15](SPEC.md#15-transformer-block-tensorrt-pytorch-and-this-repositorys-kernels) (a transformer block in TensorRT), what the files do, and what the results say; Nemotron Nano 2 ([SPEC 16](SPEC.md#16-nemotron-nano-2-on-the-l4-speed-fp8-accuracy-and-cache-memory)) is the last section. Every number below is in a committed results file named next to it.
 
 ## How to reproduce (GPU host, repository copied with rsync)
 
@@ -223,3 +223,55 @@ The kernel lists come from `nsys profile --trace=cuda` around three calls of the
 - Pinned inputs are in [DATA.md](DATA.md): revision `1939ad2a8e416c0acfeecc08a694d14ef25f2231`, file hashes, graph inputs and output.
 - The `cpu` file was written by commit `76befe4`, the `cuda`, `cuda-fp32` and `trt` files by `931a1cd`; between them only the failure handling of `inference/run.py` changed (see `LOG.md`).
 - Single stream, batch 1, one voice, fp32: this is a latency set-up on one L4, not a throughput study.
+
+## Nemotron Nano 2 on the L4 (2026-12-14, SPEC 16)
+
+[SPEC 16](SPEC.md#16-nemotron-nano-2-on-the-l4-speed-fp8-accuracy-and-cache-memory) fixes the models, engines, prompts, lengths, question set, limit and commands. It was committed before any model was loaded on the GPU (9d0052b), the tests after it (db3a524) and the code after them (3372cba). Results: `results/nemotron/`, each server's log in `results/nemotron/logs/`.
+
+**Set-up.** vLLM 0.35.0 (torch 2.14.0+cu130, transformers 5.25.1) in its own environment (`llm/requirements-vllm.txt`), with no remote code: transformers has the `nemotron_h` configuration. Nemotron Nano 2 in BF16 and NVIDIA's FP8 checkpoint, at pinned revisions (DATA.md); for Qwen3-8B, only its configuration and tokenizer. One server command for Q1 and Q2: `--max-model-len 4096 --max-num-seqs 64 --max-num-batched-tokens 2048 --gpu-memory-utilization 0.90 --mamba-ssm-cache-dtype float32 --disable-prefix-caching --generation-config vllm`.
+
+**What the two servers hold** (their logs). BF16: weights 16.58 GiB, a committed cache pool of 1.89 GiB (92 blocks), room for 8.36 requests of 4096 tokens. FP8: weights 9.67 GiB, pool 8.70 GiB (424 blocks), 38.55 requests of 4096 tokens. The FP8 checkpoint quantises the 104 large linear layers (the Mamba layers' input and output projections and the MLPs, run by `CutlassFP8ScaledMMLinearKernel`). The four attention layers' projections, the convolutions, the embedding and the output head stay in BF16 (37 layers, "unquantized" in the log). The KV cache and the SSM state are the same in both: BF16 and fp32.
+
+**Q1: speed.** Prompt 1024 tokens, output 256 tokens, streamed, closed loop (`q1-vllm-*.json`; README has the table).
+
+- One request at a time: time to first token 430.9 ms in BF16 and 294.3 ms in FP8 with the clocks locked, and 357.4 and 239.6 ms at stock clocks. Decode speed 14.45 and 22.63 tokens per second locked, 15.00 and 23.88 stock. FP8 decodes 1.57 times faster locked and 1.59 times faster stock. Unlocking the clocks speeds up the prompt by 17 to 19 % and decoding by 4 to 6 %: each decode step reads all the weights, so memory sets its speed, not the SM clock.
+- 8 at a time: 87.9 against 129.0 output tokens per second locked (91.3 and 137.3 stock); first token after 2.13 and 1.44 s (median).
+- 32 at a time: the BF16 server never ran more than 11 requests at once (`max_running`; up to 29 waiting). vLLM gives every request seven blocks for the Mamba states (one per group of four Mamba layers) and one attention block per 1344 tokens (`kv cache group sizes` and `Setting attention block size to 1344 tokens` in the log), so a request of 1280 tokens takes 8 of the 92 blocks and 11 fit. The rest waited and the median first token came after 51.7 s, most of it in the queue. The FP8 server ran all 32 (pool 4.6 times larger), with the first token after 2.14 s and 262.6 output tokens per second against 107.6 (280.3 and 112.5 stock). At this level FP8's gain comes mostly from memory: the weights it does not hold leave room for the cache.
+- Clocks: both locked runs held 810 and 6251 MHz in every sample, none throttled (`gpu-trace-q1-vllm-*-locked.json`: 1327 and 699 samples, at most 63.52 and 64.71 W). At stock clocks the power cap was active in 1243 of 1253 and 628 of 640 samples, with a median busy SM clock of 1395 and 1440 MHz.
+
+**Q2: FP8 against BF16 on GSM8K.** All 1319 test items, reasoning off (`/no_think`), greedy, up to 2048 tokens, scored on the last number of the last `\boxed{}` (`q2-*.json`). BF16: 1208 right (91.58 %). FP8: 1204 (91.28 %). 1184 items right in both, 24 right only in BF16, 20 only in FP8, 91 in neither. The drop is 4 items (0.30 points); the limit fixed before scoring was 26 items (2 % of 1319, rounded down). **FP8 passes**; the 95 % interval of the paired difference is -0.68 to +1.29 points (`q2-verdict.json`). No answer reached 2048 tokens (medians 146 and 145 tokens). 1 and 2 responses held no number. 543 of the 1319 responses are identical token for token. So in this setting the FP8 rows of Q1 count as the same model's speed.
+
+**Q3: cache memory against Qwen3-8B.** One fresh vLLM server per model and length, with dummy weights, prompt 1024 tokens, output L (`q3-*.json`). The weights take 16.58 GiB for Nemotron and 15.27 GiB for Qwen3-8B, so after the same 0.90 of the GPU's memory Nemotron's committed pool is smaller: 1.89 GiB (92 blocks) against 3.09 GiB (352 blocks of 64 tokens). Bytes per request from the configurations (vLLM's own figure, the pool divided by its concurrency, in brackets; README in MiB):
+
+| Tokens (P + L) | Nemotron per request | Nemotron C | Qwen3-8B per request | Qwen3-8B C |
+|---|---|---|---|---|
+| 1024 + 1024 | 177.1 MB (198.6) | 10, verified | 302.0 MB (301.6) | 11, not verified (10 ran) |
+| 1024 + 2048 | 193.9 MB (220.6) | 9, verified | 453.0 MB (452.6) | 7, verified |
+| 1024 + 4096 | 227.4 MB (242.7) | 8, verified | 755.0 MB (754.1) | 4, verified |
+| 1024 + 8192 | 294.5 MB (308.9) | 6, not verified (5 ran) | 1359.0 MB (1359.8) | 2, verified |
+| 1024 + 16384 | 428.8 MB (441.2) | 4, not verified (3 ran) | 2566.9 MB (2572.0) | 1, verified |
+
+- Per request, Nemotron's cache is 1.7 times smaller than Qwen3-8B's at 2048 tokens and 6.0 times smaller at 17 408. Its 27 Mamba layers hold a fixed state of 143.5 MB per request whatever the length, and only its 4 attention layers grow, by 16 KiB per token against Qwen3-8B's 144 KiB (36 layers). vLLM's figure for Nemotron is 12 % above the configuration's at 2048 tokens and 3 % above at 17 408: it pads the Mamba page by 3.54 % to equal an attention page of 1344 tokens and rounds each request up to whole blocks. For Qwen3-8B the two agree within 0.2 %.
+- On this card, with these weights, Qwen3-8B still fits more requests at the shortest length (11 against 10 by vLLM's count), the two are close at 2048 (7 against 9), and from 4096 on Nemotron fits two to four times as many (8 against 4, 6 against 2, 4 against 1). The pool, not the model, sets the shortest-length result: Nemotron's 1.3 GiB of extra weights leave it 39 % less cache.
+- The check of C failed in three places, with no preemption anywhere. The C requests were sent together with prompts of P + L − 16 tokens and 16 output tokens. For Qwen3-8B at 1024 + 1024, vLLM's count is exactly 11.00 (352 blocks / 32 per request), and only 10 ran. The eleventh was admitted 0.26 s after the first request finished. vLLM 0.35.0's block pool sets one block aside as its null block (`v1/core/block_pool.py`), so 351 blocks can hold 10 such requests, not 11. For Nemotron at 8192 and 16384, 5 and 3 ran where the count says 6 and 4, although 6 × 14 = 84 and 4 × 20 = 80 blocks are within the 91 usable. The control with real weights (C = 5, 5 × 20 = 100 of 108) also ran only 3. In the samples of `/metrics` the requests entered one at a time, every 2 to 3 s at 8192 and every 5 to 6 s at 16384, the time to prefill one prompt at 2048 tokens per step. The first requests had finished their 16 tokens before the last one entered. The run does not separate two explanations: vLLM needs more blocks per long request than its count assumes, or the prefill pace kept the C requests from ever running together. Either way vLLM's concurrency figure was not reached at those lengths, and README keeps them "not verified".
+- The control fails. Nemotron with its real weights at 1024 + 16384 committed 2.24 GiB (109 blocks, C = 5) against 1.89 GiB (92 blocks, C = 4) with dummy weights; the limit was 1 % and equal C. The two logs differ in the start-up profile, not in the weights: the dummy server's profiling run took 60.47 s with a peak of 1.13 GiB of activations and compiled for 11.24 s; the control, the same configuration started right after it, took 1.17 s with a peak of 0.41 GiB and compiled for 0.24 s (its caches were warm). The real-weight server of Q1 and Q2, a cold start at 4096 tokens, committed the same 1.89 GiB as every dummy server. That points to the start-up history, not to dummy weights, as the reason. One control cannot show it, so the dummy method is not shown to give the real model's capacity, and README's control row says "fails". Every server of the Q3 table was a cold start of a new configuration, so the two models were sized the same way.
+
+**TensorRT-LLM 1.3.0, in its box of 45 minutes** (`trtllm.json`, `q1-trtllm-*.json`, `logs/trtllm-*`). Installed from NVIDIA's index into its own environment (PyTorch backend, torch 2.14.0; it loads Nemotron-H as `NemotronHForCausalLM`, no remote code), served with `trtllm-serve` and SPEC 16's settings where it has them: 64 sequences, 4096 tokens per sequence, 2048 tokens per step, 0.90 of the free memory for the cache, block reuse off, SSM state in fp32. About 21 minutes of the box were used.
+
+- BF16 did not start. After loading the weights (16.62 GiB, 122 s) its hybrid cache manager (`MambaHybridCacheManagerV2`) had a quota of 4.52 GiB and stopped: "The V2 Mamba GPU cache quota is too small for live recurrent states and attention pages: got 4855431168 bytes, need at least 9331171328 bytes." It reserves the recurrent state of all 64 sequences before it starts; at 143.5 MB each in fp32 that is 9.19 GB. vLLM allocates states per running request instead, which is why its BF16 server started with 1.89 GiB of cache. No setting was changed after the error.
+- FP8 started (weights 9.62 GiB; cache 9.95 GiB, which the log splits into 16 384 bytes per token plus 9 330 647 040 bytes for the 64 states) and ran Q1, every level checked. With the clocks locked, against vLLM's FP8 server: first token 250.7 against 294.3 ms and decode 25.68 against 22.63 tokens per second at one request; 845 against 1439 ms and 135.0 against 129.0 output tokens per second at 8; 949 against 2136 ms and 272.8 against 262.6 at 32. At stock clocks 227.9 ms and 26.37 tokens per second at one request, 288.6 output tokens per second at 32. The locked trace held 810 and 6251 MHz in all 657 samples, none throttled, at most 68.51 W.
+- What these rows are not: Q2 measured the accuracy of vLLM's servers only, so TensorRT-LLM's FP8 outputs were checked for their length (256 tokens each), not their content. The two engines also size their caches differently: vLLM gives 0.90 of the whole GPU to weights, activations and cache, and TensorRT-LLM 0.90 of what is free after its weights and warm-up. So the rows compare two servers as configured by one rule, not two kernels. The running counts are `[X]`: the client reads vLLM's metric names.
+
+**Reproduce** (GPU host, repository root, model files of DATA.md under `models/llm/`, each session started detached and holding the timing lock for its servers' whole life):
+
+```sh
+llm/fetch.sh                                                                    # pinned files, checked against llm/SHA256SUMS
+CK_GIT=<commit> flock /tmp/gpu-timing.lock llm/session.sh vllm nemotron-bf16    # lock, server, Q1 locked, reset, Q1 stock, Q2
+CK_GIT=<commit> flock /tmp/gpu-timing.lock llm/session.sh vllm nemotron-fp8
+CK_GIT=<commit> flock /tmp/gpu-timing.lock llm/session.sh q3                    # ten dummy-weight servers, then the control
+CK_GIT=<commit> flock /tmp/gpu-timing.lock llm/session.sh trtllm nemotron-bf16  # then nemotron-fp8
+CK_GIT=<commit> flock /tmp/gpu-timing.lock llm/session.sh repeat nemotron-bf16
+# on any machine with the files
+python3 -m llm.gsm8k compare results/nemotron/q2-nemotron-bf16.json results/nemotron/q2-nemotron-fp8.json --out results/nemotron/q2-verdict.json
+python3 scripts/results.py --write README.md
+```
