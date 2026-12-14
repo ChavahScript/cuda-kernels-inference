@@ -1,0 +1,20 @@
+2026-12-14T04:23:08Z sudo -n nvidia-smi -lgc 810,810
+  reply: GPU clocks set to "(gpuClkMin 810, gpuClkMax 810)" for GPU 00000000:31:00.0 All done. 
+  clocks: 810 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T04:23:10Z sudo -n nvidia-smi -lmc 6251,6251
+  reply: Memory clocks set to "(memClkMin 6251, memClkMax 6251)" for GPU 00000000:31:00.0 All done. 
+  clocks: 810 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T04:40:29Z sudo -n nvidia-smi -rgc
+  reply: All done. 
+  clocks: 2040 MHz, 6251 MHz, 0x0000000000000000
+2026-12-14T04:40:31Z sudo -n nvidia-smi -rmc
+  reply: All done. 
+  clocks: 2040 MHz, 6251 MHz, 0x0000000000000000
+2026-12-14T05:17:25Z sudo -n nvidia-smi -rgc
+  reply: All done. 
+  clocks: 315 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T05:17:27Z sudo -n nvidia-smi -rmc
+  reply: All done. 
+  clocks: 210 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T05:17:29Z end of session (vllm), idle read-back
+  clocks: 210 MHz, 6251 MHz, 0x0000000000000001
