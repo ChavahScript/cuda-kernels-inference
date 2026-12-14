@@ -10,8 +10,9 @@ range of the timed calls as % of their median (SPEC 6, 11). Transformer block ro
 results/locked-sm89/trt-block.json, and since 2026-12-13 two rows of the second block engine from
 results/locked-sm89/trt-block-f32acc.json (SPEC 15, amendment of 2026-12-13). The compute_75 runs
 in results/locked/ and results/unlocked/ fill none of these cells. Inference rows: results/; the
-locked Kokoro rows: results/locked/. Standard library only, so it runs anywhere without the GPU
-packages.
+locked Kokoro rows: results/locked/. Since 2026-12-13 three tables of SPEC 16 (Nemotron Nano 2):
+Q1 speed, Q2 FP8 against BF16 accuracy and Q3 cache memory, from results/nemotron/. Standard
+library only, so it runs anywhere without the GPU packages.
 """
 
 from __future__ import annotations
@@ -287,6 +288,25 @@ INFERENCE_FIELDS = [
 ]
 
 
+# SPEC 16: Nemotron Nano 2 on the L4, results/nemotron/.
+NEMOTRON_RUN = "nemotron"
+Q1_LEVELS = (1, 8, 32)
+# (engine, checkpoint, label); an FP8 row shows numbers only if Q2 passes (SPEC 16).
+Q1_LINES = [
+    ("vllm", "nemotron-bf16", "vLLM 0.35.0, BF16"),
+    ("vllm", "nemotron-fp8", "vLLM 0.35.0, FP8 (NVIDIA's checkpoint)"),
+    ("trtllm", "nemotron-bf16", "TensorRT-LLM 1.3.0, BF16"),
+    ("trtllm", "nemotron-fp8", "TensorRT-LLM 1.3.0, FP8 (NVIDIA's checkpoint)"),
+]
+Q1_FIELDS = (("ttft_ms_median", ".1f"), ("output_tok_s", ".1f"), ("decode_tok_s_median", ".1f"))
+Q2_ITEMS = 1319
+Q2_MAX_TOKENS = 2048
+Q3_PROMPT = 1024
+Q3_LENGTHS = (1024, 2048, 4096, 8192, 16384)
+Q3_MODELS = ("nemotron-bf16", "qwen3-8b")
+MIB = 1 << 20
+
+
 def _load(results: Path, name: str) -> dict | None:
     path = results / name
     if not path.is_file():
@@ -404,6 +424,120 @@ def _block_cells(results: Path, line: BlockLine, cache: dict[str, dict | None]) 
     return [median, tflops, rel, f"{spread(results, cell, cache)} %", check]
 
 
+def _fmt(value: object, spec: str) -> str:
+    return format(value, spec) if _is_number(value) else MISSING
+
+
+def _items(n: int) -> str:
+    return f"{n} item" if abs(n) == 1 else f"{n} items"
+
+
+def _q1_level(data: dict | None, level: int) -> dict | None:
+    """The row of one level, None if the file or level is missing or its check failed."""
+    for row in (data or {}).get("rows", []):
+        if row.get("concurrency") == level:
+            return row if row.get("checked") is True else None
+    return None
+
+
+def _q1_lines(results: Path) -> list[str]:
+    run = results / NEMOTRON_RUN
+    verdict = _load(run, "q2-verdict.json")
+    q2_passed = bool(verdict) and verdict.get("passed") is True
+    trtllm = _load(run, "trtllm.json")
+    out = []
+    for engine, checkpoint, label in Q1_LINES:
+        stem = f"q1-{engine}-{checkpoint}"
+        locked, stock = (_load(run, f"{stem}-{clocks}.json") for clocks in ("locked", "stock"))
+        shown = True
+        if checkpoint.endswith("fp8") and not q2_passed:
+            shown = False
+            if verdict is not None:
+                label += " (FP8 outside Q2's limit: not shown)"
+        if engine == "trtllm" and trtllm and trtllm.get("status") == "not completed":
+            label += " (not completed)"
+        for level in Q1_LEVELS:
+            cells = []
+            for data in (locked, stock):
+                row = _q1_level(data, level) if shown else None
+                cells += [_fmt((row or {}).get(field), spec) for field, spec in Q1_FIELDS]
+            row = _q1_level(locked, level) if shown else None
+            cells.append(_fmt((row or {}).get("max_running"), "d"))
+            out.append(f"| {label} | {level} | {' | '.join(cells)} | `{stem}-*.json` |")
+    return out
+
+
+def _q2_lines(results: Path) -> list[str]:
+    run = results / NEMOTRON_RUN
+    verdict = _load(run, "q2-verdict.json") or {}
+    repeat = _load(run, "q2-repeat.json") or {}
+    out = []
+    lines = [
+        ("BF16", "q2-nemotron-bf16.json"),
+        ("FP8 (NVIDIA's checkpoint)", "q2-nemotron-fp8.json"),
+        ("BF16, repeat", "q2-nemotron-bf16-repeat.json"),
+    ]
+    for label, file in lines:
+        data = _load(run, file) or {}
+        correct, items = data.get("correct"), data.get("items")
+        right = f"{correct} of {items}" if _is_number(correct) and _is_number(items) else MISSING
+        accuracy = f"{_fmt(data.get('accuracy_pct'), '.2f')} %" if data else MISSING
+        cut = _fmt(data.get("finish_length"), "d")
+        if label == "BF16":
+            drop, status = "", "reference" if data else MISSING
+        elif label.startswith("FP8"):
+            d, pct, limit = (verdict.get(k) for k in ("drop_items", "drop_pct", "limit_items"))
+            if _is_number(d) and _is_number(pct) and _is_number(limit):
+                drop = f"{_items(d)} ({pct:.2f} points), limit {limit}"
+            else:
+                drop = MISSING
+            passed = verdict.get("passed")
+            status = MISSING if passed is None else ("passes" if passed else "fails")
+        else:
+            a, b, changed = (repeat.get(k) for k in ("a_correct", "b_correct", "verdict_changed"))
+            if _is_number(a) and _is_number(b) and _is_number(changed):
+                drop = f"{_items(a - b)}; {changed} verdicts changed"
+            else:
+                drop = MISSING
+            status = "information" if data else MISSING
+        cells = [right, accuracy, cut, drop, status]
+        out.append(f"| {label} | {' | '.join(cells)} | `{file}` |")
+    return out
+
+
+def _q3_cells(data: dict | None) -> list[str]:
+    if not data:
+        return [MISSING, MISSING]
+    cfg, vllm = data.get("bytes_per_request_config"), data.get("bytes_per_request_vllm")
+    size = MISSING
+    if _is_number(cfg):
+        size = f"{cfg / MIB:.1f} MiB"
+        if _is_number(vllm):
+            size += f" (vLLM {vllm / MIB:.1f} MiB)"
+    c = data.get("capacity")
+    fits = MISSING
+    if _is_number(c):
+        fits = f"{c}, {'verified' if data.get('verified') is True else 'not verified'}"
+    return [size, fits]
+
+
+def _q3_lines(results: Path) -> list[str]:
+    run = results / NEMOTRON_RUN
+    out = []
+    for length in Q3_LENGTHS:
+        cells = []
+        for model in Q3_MODELS:
+            cells += _q3_cells(_load(run, f"q3-{model}-{length}.json"))
+        out.append(f"| {Q3_PROMPT} + {length} | {' | '.join(cells)} | `q3-*-{length}.json` |")
+    control = (_load(run, "q3-nemotron-bf16-real-16384.json") or {}).get("control") or {}
+    passed = control.get("passed")
+    verdict = MISSING if passed is None else ("passes" if passed else "fails")
+    label = f"Control: Nemotron with its real weights, {Q3_PROMPT} + {Q3_LENGTHS[-1]}"
+    blanks = " |  |  | "
+    out.append(f"| {label} | {verdict}{blanks} | `q3-nemotron-bf16-real-16384.json` |")
+    return out
+
+
 def build_table(results: Path) -> str:
     caches: dict[str, dict[str, dict | None]] = {run: {} for run in KERNEL_RUNS}
     out = [
@@ -454,6 +588,29 @@ def build_table(results: Path) -> str:
             for field, _, fmt in INFERENCE_FIELDS
         ]
         out.append(f"| {label} | {' | '.join(cells)} | {status} | `results/locked/{file}` |")
+    out.append("")
+    out.append(
+        "| Nemotron Nano 2, Q1: prompt 1024, output 256 tokens | Concurrent | TTFT (ms), locked "
+        "| Output tok/s, locked | Decode tok/s, locked | TTFT (ms), stock | Output tok/s, stock "
+        "| Decode tok/s, stock | Most running | File |"
+    )
+    out.append("|---" * 10 + "|")
+    out += _q1_lines(results)
+    out.append("")
+    out.append(
+        f"| Nemotron Nano 2, Q2: GSM8K test, greedy, reasoning off | Right | Accuracy "
+        f"| Cut at {Q2_MAX_TOKENS} tokens | Drop against BF16 | Verdict | File |"
+    )
+    out.append("|---" * 7 + "|")
+    out += _q2_lines(results)
+    out.append("")
+    out.append(
+        "| Q3 cache memory, tokens (prompt + output) | Nemotron Nano 2 BF16, per request "
+        "| Nemotron: requests that fit | Qwen3-8B BF16, per request | Qwen3-8B: requests that fit "
+        "| Files |"
+    )
+    out.append("|---" * 6 + "|")
+    out += _q3_lines(results)
     return "\n".join(out) + "\n"
 
 
