@@ -7,8 +7,9 @@ license = "MIT"
 dependencies = []
 
 [dependency-groups]
-# CPU-only: lint, the results table, pure-Python tests. This is what CI installs.
-dev = ["pytest>=8.3", "ruff>=0.8"]
+# CPU-only: lint, the results table, pure-Python tests. This is what CI installs. numpy is for
+# the CPU tests of inference/ (TESTING 8): its modules import numpy, and onnxruntime only lazily.
+dev = ["pytest>=8.3", "ruff>=0.8", "numpy>=2.0"]
 # GPU host: answer keys for the Python kernel tests (SPEC 2, 3, 5) and bench/attention_torch.py.
 gpu = ["torch>=2.8", "numpy>=2.0"]
 # GPU host: Kokoro-82M with ONNX Runtime (SPEC 9). The CPU provider is in the same package.

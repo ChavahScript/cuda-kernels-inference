@@ -140,6 +140,7 @@ asr = [
     { name = "faster-whisper" },
 ]
 dev = [
+    { name = "numpy" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -166,6 +167,7 @@ trt = [
 [package.metadata.requires-dev]
 asr = [{ name = "faster-whisper", specifier = ">=1.1" }]
 dev = [
+    { name = "numpy", specifier = ">=2.0" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.8" },
 ]

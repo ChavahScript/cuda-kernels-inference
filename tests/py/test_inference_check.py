@@ -2,7 +2,7 @@
 
 import pytest
 
-np = pytest.importorskip("numpy")  # CI installs only the dev group, which has no numpy
+np = pytest.importorskip("numpy")  # in the dev group, so CI runs these; skips only without numpy
 check = pytest.importorskip("inference.check")
 
 
