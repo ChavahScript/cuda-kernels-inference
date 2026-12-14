@@ -127,6 +127,21 @@ The owner's decision of 2026-12-07: one second TensorRT engine of the block with
 - [x] README rows through `scripts/results.py`, INFERENCE, LOG
 - [x] clocks reset at the end (`results/locked-sm89/clock-lock-trt-block-f32acc.txt`)
 
+## M13. Nemotron Nano 2 on the L4 (SPEC 16)
+
+The owner's decision of 2026-12-13: serve NVIDIA's open Nemotron Nano 2 (9B) on the L4 and answer three questions: Q1 speed, Q2 FP8 against BF16 accuracy, Q3 cache memory against Qwen3-8B. Specified before any model was loaded on the GPU; one configuration per question, no tuning after a result. Run log: [LOG.md](../LOG.md).
+
+- [ ] SPEC 16, SPEC 10 and 11 rows, DATA.md, TESTING 14 and this milestone written before any model run
+- [ ] T14.1 to T14.7 committed first and failing against stubs
+- [ ] `llm/`: scoring, metrics, capacity, client, session script; `scripts/results.py` tables
+- [ ] Q1 with vLLM, BF16 and FP8, clocks locked and stock — `results/nemotron/q1-vllm-*.json` (T14.7)
+- [ ] Q2, BF16 and FP8, and the verdict against the limit of 26 items — `results/nemotron/q2-*.json`
+- [ ] Q3, both models at five lengths, the checks of C and the control — `results/nemotron/q3-*.json`
+- [ ] TensorRT-LLM in its box of 45 minutes: rows or `results/nemotron/trtllm.json`
+- [ ] the BF16 repeat of Q2, if the GPU time allows
+- [ ] README tables through `scripts/results.py`, INFERENCE, LOG
+- [ ] clocks reset at the end of every session
+
 ## Not done
 
 Out of scope from the start, so that what is built is right:
