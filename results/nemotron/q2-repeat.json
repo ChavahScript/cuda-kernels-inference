@@ -1,0 +1,15 @@
+{
+  "items": 1319,
+  "a_correct": 1208,
+  "b_correct": 1208,
+  "both": 1201,
+  "a_only": 7,
+  "b_only": 7,
+  "neither": 104,
+  "verdict_changed": 14,
+  "same_response": 1050,
+  "files": [
+    "q2-nemotron-bf16.json",
+    "q2-nemotron-bf16-repeat.json"
+  ]
+}

@@ -76,3 +76,11 @@
   clocks: 210 MHz, 405 MHz, 0x0000000000000001
 2026-12-14T06:55:43Z end of session (trtllm), idle read-back
   clocks: 210 MHz, 405 MHz, 0x0000000000000001
+2026-12-14T07:21:59Z sudo -n nvidia-smi -rgc
+  reply: All done. 
+  clocks: 210 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T07:22:01Z sudo -n nvidia-smi -rmc
+  reply: All done. 
+  clocks: 210 MHz, 405 MHz, 0x0000000000000001
+2026-12-14T07:22:03Z end of session (repeat), idle read-back
+  clocks: 210 MHz, 405 MHz, 0x0000000000000001
