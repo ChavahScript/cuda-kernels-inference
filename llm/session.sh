@@ -3,9 +3,11 @@
 #   CK_GIT=<commit> flock /tmp/gpu-timing.lock llm/session.sh vllm nemotron-bf16   (or nemotron-fp8)
 #   CK_GIT=<commit> flock /tmp/gpu-timing.lock llm/session.sh q3
 #   CK_GIT=<commit> flock /tmp/gpu-timing.lock llm/session.sh repeat nemotron-bf16
+#   CK_GIT=<commit> flock /tmp/gpu-timing.lock llm/session.sh trtllm nemotron-bf16   (or nemotron-fp8)
 # vllm: lock the clocks (SPEC 6), start the server, Q1 with a trace, reset the clocks, Q1 at stock
 # clocks with a trace, Q2, stop. q3: one server with dummy weights per model and length, its check,
-# then the control with real weights. repeat: Q2 of the BF16 checkpoint again. The clock commands
+# then the control with real weights. repeat: Q2 of the BF16 checkpoint again. trtllm: Q1 with
+TensorRT-LLM's server (SPEC 16, its box), locked then stock; the client runs in vLLM's environment. The clock commands
 # run without their own flock: this script already holds the lock (SPEC 16). On any exit the
 # server is stopped and the clocks are reset.
 set -euo pipefail
@@ -95,12 +97,38 @@ start_vllm() {
   return 1
 }
 
+# start_trtllm LOGNAME MODEL: TensorRT-LLM's server with SPEC 16's settings where it has them.
+start_trtllm() {
+  local logname=$1 model=$2 tvenv=${CK_TRTLLM_VENV:-$HOME/work/llm-envs/trtllm-1.3.0}
+  local yaml=$out/logs/$logname.yaml
+  printf '%s\n' "kv_cache_config:" "  enable_block_reuse: false" \
+    "  free_gpu_memory_fraction: 0.90" "  mamba_ssm_cache_dtype: float32" > "$yaml"
+  local cmd=("$tvenv/bin/trtllm-serve" serve "$(dir_of "$model")" --backend pytorch
+    --served_model_name "$model" --host 127.0.0.1 --port 8000 --max_batch_size 64 --max_num_tokens 2048 --max_seq_len 4096
+    --kv_cache_free_gpu_memory_fraction 0.90 --config "$yaml")
+  export CK_SERVER_COMMAND="${cmd[*]} (config: $(tr '\n' ' ' < "$yaml"))"
+  echo "$(date -u +%FT%TZ) $CK_SERVER_COMMAND" > "$out/logs/$logname.log"
+  PATH="$tvenv/bin:$PATH" "${cmd[@]}" >> "$out/logs/$logname.log" 2>&1 &
+  server_pid=$!
+  for _ in $(seq 1200); do
+    if ! kill -0 "$server_pid" 2>/dev/null; then
+      echo "server exited during start-up: $out/logs/$logname.log" >&2
+      server_pid=""
+      return 1
+    fi
+    curl -sf http://127.0.0.1:8000/health > /dev/null 2>&1 && return 0
+    sleep 1
+  done
+  echo "server not healthy after 1200 s" >&2
+  return 1
+}
+
 nemotron_flags=(--max-model-len 4096 --mamba-ssm-cache-dtype float32)
 
-traced_q1() {  # traced_q1 CHECKPOINT CLOCKS
-  local name=q1-vllm-$1-$2 rc=0
+traced_q1() {  # traced_q1 ENGINE CHECKPOINT CLOCKS
+  local name=q1-$1-$2-$3 rc=0
   scripts/gpu_trace.sh "$out/gpu-trace-$name.csv" \
-    "$py" -m llm.run q1 --engine vllm --checkpoint "$1" --clocks "$2" --out "$out/$name.json" || rc=$?
+    "$py" -m llm.run q1 --engine "$1" --checkpoint "$2" --clocks "$3" --out "$out/$name.json" || rc=$?
   python3 scripts/gpu_trace.py summary "$out/gpu-trace-$name.csv" --out "$out/gpu-trace-$name.json"
   [ "$rc" -eq 0 ] || echo "$name: exit $rc (a level failed its check; the file says which)" >&2
 }
@@ -110,11 +138,22 @@ case $mode in
     checkpoint=${2:?checkpoint}
     lock_clocks
     start_vllm "vllm-$checkpoint" "$checkpoint" "${nemotron_flags[@]}"
-    traced_q1 "$checkpoint" locked
+    traced_q1 vllm "$checkpoint" locked
     reset_clocks
-    traced_q1 "$checkpoint" stock
+    traced_q1 vllm "$checkpoint" stock
     "$py" -m llm.run q2 --checkpoint "$checkpoint" --out "$out/q2-$checkpoint.json" ||
       echo "q2-$checkpoint: exit $? (failed requests; the file counts them)" >&2
+    ;;
+  trtllm)
+    checkpoint=${2:?checkpoint}
+    lock_clocks
+    if start_trtllm "trtllm-$checkpoint" "$checkpoint"; then
+      traced_q1 trtllm "$checkpoint" locked
+      reset_clocks
+      traced_q1 trtllm "$checkpoint" stock
+    else
+      exit 4
+    fi
     ;;
   repeat)
     checkpoint=${2:?checkpoint}
