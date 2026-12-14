@@ -180,11 +180,14 @@ def _engine_ready(tb, name: str, trt, directory: Path | None = None) -> Path:
     return engine
 
 
-class FirstEngineFailsItsCheck(AssertionError):
-    """A first engine failing its accuracy check for the recorded reason: the one failure the
-    xfail marks of T13.5 and T13.6 expect. Any other failure, a missing engine included, fails."""
-
-
+# The xfail marks of T13.5 and T13.6 (TESTING 13): no exception counts as the expected failure,
+# so a missing engine or any other failure fails; a test that fails exactly as recorded declares
+# it with pytest.xfail() and its measured figures, which `pytest -rx` prints (SPEC 10). A pass
+# fails the suite (strict).
+NO_EXCEPTION = ()
+RMS_REASON = "RMS error above twice the control's"  # T13.5: the verdict's only recorded reason
+# T13.6: 0.9 and 1.1 times the largest error recorded for seed 13006, 1.128e-2, rounded outward.
+ATTENTION_ERROR_BAND = (1.015e-2, 1.241e-2)
 BLOCK_ENGINE_FAILS = (
     "the first block engine fails SPEC 15's check 1: its RMS error is 2.72 times PyTorch's fp16 "
     "error on the benchmark input, limit 2 (largest error 1.88 times, within); "
@@ -192,7 +195,8 @@ BLOCK_ENGINE_FAILS = (
 )
 ATTENTION_ENGINE_FAILS = (
     "the attention engine is outside SPEC 5's tolerance 3e-3 + 3e-3*|ref|: largest error 9.396e-3 "
-    "on the benchmark input (results/locked/trt-block.json), 1.128e-2 on this test's (LOG)"
+    "on the benchmark input (results/locked/trt-block.json), 1.128e-2 on this test's "
+    "(results/tests-python.txt as written at a8e8a7b)"
 )
 
 
@@ -229,21 +233,28 @@ def test_block_engine_kernels():
 
 
 @pytest.mark.gpu
-@pytest.mark.xfail(raises=FirstEngineFailsItsCheck, strict=True, reason=BLOCK_ENGINE_FAILS)
+@pytest.mark.xfail(raises=NO_EXCEPTION, strict=True, reason=BLOCK_ENGINE_FAILS)
 def test_block_engine():
     """T13.5, SPEC 15 check 1: the block engine against the fp64 key, PyTorch's fp16 run as the
-    control. Expected to fail for its RMS error with a valid control, and only for that."""
+    control. Expected to fail with exactly the recorded verdict, a valid control and the RMS error
+    above twice the control's as its only reason; any other outcome fails."""
     torch = pytest.importorskip("torch")
     trt = pytest.importorskip("tensorrt_bindings")
     tb, x, p, y_trt, y_torch, _ = _block_engine_call(torch, trt)
     ref = tb.reference_block(x, p)
     trt_err, torch_err = tb.error_stats(y_trt, ref), tb.error_stats(y_torch, ref)
     verdict = tb.block_verdict(trt_err, torch_err)
-    print(f"TensorRT {trt_err}, PyTorch fp16 {torch_err}: {verdict}")
-    rms_reason = "RMS error above twice the control's"  # the reason recorded in trt-block.json
-    if verdict["control_valid"] and rms_reason in verdict["reasons"]:
-        raise FirstEngineFailsItsCheck(verdict)
-    assert verdict["valid"], verdict
+    figures = (
+        f"seed 13005: TensorRT largest {trt_err['max_abs']:.4e}, RMS {trt_err['rms']:.4e}; "
+        f"PyTorch fp16 largest {torch_err['max_abs']:.4e}, RMS {torch_err['rms']:.4e}; "
+        f"ratios {trt_err['max_abs'] / torch_err['max_abs']:.3f} and "
+        f"{trt_err['rms'] / torch_err['rms']:.3f}; nonfinite {trt_err['nonfinite']}; "
+        f"control valid {verdict['control_valid']}; reasons {verdict['reasons']}"
+    )
+    print(figures)
+    if verdict["control_valid"] and verdict["reasons"] == [RMS_REASON]:
+        pytest.xfail(f"as recorded: {figures}")
+    assert verdict["valid"], figures
 
 
 def _attention_engine_call(torch, trt):
@@ -279,23 +290,29 @@ def test_attention_engine_kernels():
 
 
 @pytest.mark.gpu
-@pytest.mark.xfail(raises=FirstEngineFailsItsCheck, strict=True, reason=ATTENTION_ENGINE_FAILS)
+@pytest.mark.xfail(raises=NO_EXCEPTION, strict=True, reason=ATTENTION_ENGINE_FAILS)
 def test_attention_engine():
     """T13.6: the attention engine against F.scaled_dot_product_attention in fp64 (SPEC 5).
-    Expected to fail with finite outputs outside the tolerance, and only for that."""
+    Expected to fail with finite outputs outside the tolerance and the largest error within
+    ATTENTION_ERROR_BAND of the recorded one; any other outcome fails."""
     torch = pytest.importorskip("torch")
     trt = pytest.importorskip("tensorrt_bindings")
     tb, q, k, v, o, _ = _attention_engine_call(torch, trt)
     ref = tb.reference_attention(q, k, v)
     own = torch.nn.functional.scaled_dot_product_attention(q, k, v).double()  # printed, not checked
-    print(
-        f"largest |o - ref|: TensorRT {(o.double() - ref).abs().max().item():.3e}, "
-        f"PyTorch fp16 {(own - ref).abs().max().item():.3e}"
+    err = (o.double() - ref).abs()
+    largest = err.max().item()
+    figures = (
+        f"seed 13006: largest |o - ref| TensorRT {largest:.4e}, "
+        f"PyTorch fp16 {(own - ref).abs().max().item():.4e}"
     )
-    assert torch.isfinite(o).all()
-    within = bool(torch.all((o.double() - ref).abs() <= 3e-3 + 3e-3 * ref.abs()))
-    if not within:
-        raise FirstEngineFailsItsCheck("outside 3e-3 + 3e-3*|ref|")
+    print(figures)
+    assert torch.isfinite(o).all(), figures
+    within = bool(torch.all(err <= 3e-3 + 3e-3 * ref.abs()))
+    low, high = ATTENTION_ERROR_BAND
+    if not within and low <= largest <= high:
+        pytest.xfail(f"as recorded: {figures}")
+    assert within, f"outside the tolerance, with an error of another size than recorded: {figures}"
 
 
 # --- T13.7: the committed results -------------------------------------------------------------
