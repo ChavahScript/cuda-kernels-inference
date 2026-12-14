@@ -7,11 +7,11 @@
 # vllm: lock the clocks (SPEC 6), start the server, Q1 with a trace, reset the clocks, Q1 at stock
 # clocks with a trace, Q2, stop. q3: one server with dummy weights per model and length, its check,
 # then the control with real weights. repeat: Q2 of the BF16 checkpoint again. trtllm: Q1 with
-TensorRT-LLM's server (SPEC 16, its box), locked then stock; the client runs in vLLM's environment. The clock commands
-# run without their own flock: this script already holds the lock (SPEC 16). On any exit the
-# server is stopped and the clocks are reset.
+# TensorRT-LLM's server (SPEC 16, its box), locked then stock; the client runs in vLLM's
+# environment. The clock commands run without their own flock: this script already holds the
+# lock (SPEC 16). On any exit the server is stopped and the clocks are reset.
 set -euo pipefail
-mode=${1:?usage: llm/session.sh vllm CHECKPOINT | q3 | repeat CHECKPOINT}
+mode=${1:?usage: llm/session.sh vllm CHECKPOINT | q3 | repeat CHECKPOINT | trtllm CHECKPOINT}
 out=results/nemotron
 mkdir -p "$out/logs"
 venv=${CK_VLLM_VENV:-$HOME/work/llm-envs/vllm-0.35.0}
