@@ -89,6 +89,14 @@ def create_split_session(provider: str, verbose: bool = False) -> split.SplitSes
     return split.SplitSession(sessions)
 
 
+def providers_per_session(session) -> dict[str, list[str]]:
+    """The providers of every ONNX Runtime session behind `session`: one per piece for
+    `trt-split`, else the one session. The provider check runs on each (SPEC 9, 2026-12-07)."""
+    if isinstance(session, split.SplitSession):
+        return session.providers_by_piece()
+    return {"model": session.get_providers()}
+
+
 @contextlib.contextmanager
 def captured_stderr():
     """Collect what native code (ONNX Runtime, TensorRT) writes to file descriptor 2."""
@@ -203,8 +211,12 @@ def main(argv: list[str] | None = None) -> int:
             session.disable_fallback()
             used = session.get_providers()
             wanted = model.FIRST_PROVIDER[args.provider]
-            if used[0] != wanted:
-                raise RuntimeError(f"providers assigned {used}, first one is not {wanted}")
+            assigned = providers_per_session(session)
+            for name, providers in assigned.items():
+                if not providers or providers[0] != wanted:
+                    raise RuntimeError(
+                        f"providers assigned to {name}: {providers}, first one is not {wanted}"
+                    )
             names = {i.name for i in session.get_inputs()}
             if names != EXPECTED_INPUTS:
                 raise SystemExit(
@@ -241,8 +253,9 @@ def main(argv: list[str] | None = None) -> int:
                         np.save(f"{stem}.npy", samples.astype(np.float32))
                         if k == 0:
                             write_wav(Path(f"{stem}.wav"), samples)
-            if session.get_providers() != used:
-                raise RuntimeError(f"providers changed during the run: {session.get_providers()}")
+            if providers_per_session(session) != assigned:
+                changed = providers_per_session(session)
+                raise RuntimeError(f"providers changed during the run: {assigned} -> {changed}")
             if args.provider in split.ENVIRONMENT:
                 for piece, names in session.providers_by_piece().items():
                     result["pieces"][piece]["providers_used"] = names
