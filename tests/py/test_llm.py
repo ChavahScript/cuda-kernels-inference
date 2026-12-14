@@ -365,19 +365,30 @@ VLLM_LOG = "\n".join(
         "(EngineCore pid=123) INFO 12-14 04:30:30 [kv_cache_utils.py:1219] "
         "GPU KV cache size: 123,456 tokens, "
         "Maximum concurrency for 17,408 tokens per request: 7.09x",
+        "(EngineCore pid=123) INFO 12-14 04:30:30 [extensible_kv_cache.py:546] "
+        "Extended KV cache to 120 blocks (2.46 GiB).",
     ]
 )
 
 
 def test_figures_from_the_log():
+    # SPEC 16, amendment: the pool is the one committed after warm-up (Extended KV cache to ...);
+    # the profiled figure (Available KV cache memory) is kept beside it.
     assert capacity.parse_vllm_log(VLLM_LOG) == {
         "weights_gib": 16.57,
-        "kv_cache_gib": 2.71,
+        "kv_cache_profiled_gib": 2.71,
+        "kv_cache_blocks": 120,
+        "kv_cache_gib": 2.46,
         "kv_cache_tokens": 123_456,
         "max_model_len": 17_408,
         "max_concurrency": 7.09,
     }
-    for drop in ("Model loading took", "Available KV cache memory", "Maximum concurrency"):
+    for drop in (
+        "Model loading took",
+        "Available KV cache memory",
+        "Maximum concurrency",
+        "Extended KV cache",
+    ):
         text = "\n".join(ln for ln in VLLM_LOG.splitlines() if drop not in ln)
         with pytest.raises(ValueError):
             capacity.parse_vllm_log(text)
