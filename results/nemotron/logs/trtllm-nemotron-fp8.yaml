@@ -1,0 +1,4 @@
+kv_cache_config:
+  enable_block_reuse: false
+  free_gpu_memory_fraction: 0.90
+  mamba_ssm_cache_dtype: float32

@@ -1,0 +1,48 @@
+{
+ "status": "not completed",
+ "what": "SPEC 16, TensorRT-LLM in its box: the BF16 server did not start; the FP8 server started and ran Q1 (q1-trtllm-nemotron-fp8-locked.json and -stock.json)",
+ "engine": "tensorrt_llm 1.3.0, PyTorch backend, trtllm-serve (environment ~/work/llm-envs/trtllm-1.3.0 on the host; torch 2.14.0, transformers 5.5.4, flashinfer 0.6.18, mpi4py 4.1.2 on Open MPI 4.1.8)",
+ "box": {
+  "minutes": 45,
+  "install": "2026-12-14T04:51Z to 04:52:28Z (uv pip install tensorrt-llm==1.3.0 from NVIDIA's index)",
+  "bf16_session": "2026-12-14T06:35:28Z to 06:38:33Z",
+  "fp8_session": "2026-12-14T06:38:55Z to 06:55:43Z",
+  "used_minutes_about": 21.5
+ },
+ "settings": {
+  "command": "trtllm-serve serve <checkpoint> --backend pytorch --served_model_name <name> --host 127.0.0.1 --port 8000 --max_batch_size 64 --max_num_tokens 2048 --max_seq_len 4096 --kv_cache_free_gpu_memory_fraction 0.90 --config <yaml>",
+  "yaml": {
+   "kv_cache_config": {
+    "enable_block_reuse": false,
+    "free_gpu_memory_fraction": 0.9,
+    "mamba_ssm_cache_dtype": "float32"
+   }
+  },
+  "from_spec_16": "64 sequences, 4096 tokens per sequence, 2048 tokens per step, 0.90 of the free memory for the cache, block reuse off, SSM state in fp32",
+  "left_at_defaults": "the dtype (taken from the checkpoint), the seed and the generation settings (vLLM's --seed 0 and --generation-config vllm have no trtllm-serve flag; every request sets temperature 0 and its output length), CUDA graphs and the rest",
+  "changed_by_the_engine": "KVCacheV2Scheduler only supports MAX_UTILIZATION, got GUARANTEED_NO_EVICT, setting to MAX_UTILIZATION (warning in both logs)"
+ },
+ "checkpoints": {
+  "nemotron-bf16": {
+   "status": "not completed",
+   "stage": "server start-up, creation of the cache manager after the weights were loaded",
+   "error": "ValueError: The V2 Mamba GPU cache quota is too small for live recurrent states and attention pages: got 4855431168 bytes, need at least 9331171328 bytes.",
+   "detail": "Weights 16.62 GiB in GPU memory after 121.9 s of loading; MambaHybridCacheManagerV2 selected; device quota for the cache 4.52 GiB (0.90 of the free memory). The manager reserves the recurrent state of every one of the 64 sequences up front; 64 x 143 548 416 bytes (Mamba-2 state per request in fp32, SPEC 16) is 9.19e9 bytes of the 9.33e9 it asked for. No setting was changed after the error (SPEC 16, stop line).",
+   "log": "logs/trtllm-nemotron-bf16.log",
+   "config": "logs/trtllm-nemotron-bf16.yaml",
+   "clocks": "locked at 06:35:28Z and reset by the session's exit handler at 06:38:29Z and 06:38:31Z (clock-lock.txt)"
+  },
+  "nemotron-fp8": {
+   "status": "completed",
+   "files": [
+    "q1-trtllm-nemotron-fp8-locked.json",
+    "q1-trtllm-nemotron-fp8-stock.json",
+    "gpu-trace-q1-trtllm-nemotron-fp8-locked.json",
+    "gpu-trace-q1-trtllm-nemotron-fp8-stock.json"
+   ],
+   "detail": "Weights 9.62 GiB after 104.0 s of loading (pre-quantised checkpoint, quant_algo FP8 from hf_quant_config.json); cache 9.95 GiB, 16384 bytes per token plus 9 330 647 040 bytes fixed for 64 sequences' recurrent states; max_seq_len 4096, 64 requests, 2048 tokens per step; healthy at 06:44:40Z after 5 min 41 s. The running and waiting counts are not recorded: the client reads vLLM's metric names only (SPEC 16).",
+   "log": "logs/trtllm-nemotron-fp8.log",
+   "config": "logs/trtllm-nemotron-fp8.yaml"
+  }
+ }
+}

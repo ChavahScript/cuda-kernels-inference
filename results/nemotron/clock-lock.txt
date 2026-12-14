@@ -38,3 +38,41 @@
   clocks: 210 MHz, 6251 MHz, 0x0000000000000001
 2026-12-14T06:10:16Z end of session (vllm), idle read-back
   clocks: 210 MHz, 405 MHz, 0x0000000000000001
+# note written 2026-12-14T06:35:28Z: the q3 session (06:11:07 to 06:34:37) ran -rgc and -rmc in its exit handler; those lines were lost when a git archive refresh of the host tree at about 06:35 replaced this file with its committed copy. Its last line, as read by a poll before the refresh:
+2026-12-14T06:34:37Z end of session (q3), idle read-back
+  clocks: 210 MHz, 405 MHz, 0x0000000000000001
+# read-back before the trtllm session: 210 MHz, 405 MHz, 0x0000000000000001
+2026-12-14T06:35:28Z sudo -n nvidia-smi -lgc 810,810
+  reply: GPU clocks set to "(gpuClkMin 810, gpuClkMax 810)" for GPU 00000000:31:00.0 All done. 
+  clocks: 810 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T06:35:30Z sudo -n nvidia-smi -lmc 6251,6251
+  reply: Memory clocks set to "(memClkMin 6251, memClkMax 6251)" for GPU 00000000:31:00.0 All done. 
+  clocks: 810 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T06:38:29Z sudo -n nvidia-smi -rgc
+  reply: All done. 
+  clocks: 285 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T06:38:31Z sudo -n nvidia-smi -rmc
+  reply: All done. 
+  clocks: 210 MHz, 405 MHz, 0x0000000000000001
+2026-12-14T06:38:33Z end of session (trtllm), idle read-back
+  clocks: 210 MHz, 405 MHz, 0x0000000000000001
+2026-12-14T06:38:55Z sudo -n nvidia-smi -lgc 810,810
+  reply: GPU clocks set to "(gpuClkMin 810, gpuClkMax 810)" for GPU 00000000:31:00.0 All done. 
+  clocks: 810 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T06:38:57Z sudo -n nvidia-smi -lmc 6251,6251
+  reply: Memory clocks set to "(memClkMin 6251, memClkMax 6251)" for GPU 00000000:31:00.0 All done. 
+  clocks: 810 MHz, 6251 MHz, 0x0000000000000001
+2026-12-14T06:50:14Z sudo -n nvidia-smi -rgc
+  reply: All done. 
+  clocks: 2040 MHz, 6251 MHz, 0x0000000000000000
+2026-12-14T06:50:16Z sudo -n nvidia-smi -rmc
+  reply: All done. 
+  clocks: 2040 MHz, 6251 MHz, 0x0000000000000000
+2026-12-14T06:55:39Z sudo -n nvidia-smi -rgc
+  reply: All done. 
+  clocks: 405 MHz, 405 MHz, 0x0000000000000001
+2026-12-14T06:55:41Z sudo -n nvidia-smi -rmc
+  reply: All done. 
+  clocks: 210 MHz, 405 MHz, 0x0000000000000001
+2026-12-14T06:55:43Z end of session (trtllm), idle read-back
+  clocks: 210 MHz, 405 MHz, 0x0000000000000001
