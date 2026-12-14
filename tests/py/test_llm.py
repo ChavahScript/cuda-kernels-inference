@@ -348,10 +348,11 @@ def test_bytes_of_the_pinned_configurations():
 
 
 def test_bytes_of_a_hand_made_configuration():
-    assert capacity.attention_bytes_per_token(TINY) == 32  # 1 * 2 * 1 * 4 * 2
+    # 2 (K and V) * 1 attention layer * 1 key-value head * head size 4 * 2 bytes = 16
+    assert capacity.attention_bytes_per_token(TINY) == 16
     # per Mamba layer: conv 3 * (3*5 + 2*1*6) * 2 = 162, SSM 3 * 5 * 6 * 4 = 360
     assert capacity.mamba_bytes_per_request(TINY) == 2 * (162 + 360)
-    assert capacity.bytes_per_request(TINY, 10) == 320 + 1044
+    assert capacity.bytes_per_request(TINY, 10) == 10 * 16 + 1044
 
 
 VLLM_LOG = "\n".join(
