@@ -85,6 +85,7 @@ Run log: [LOG.md](../LOG.md), "TensorRT on a transformer block".
 - [x] `bench/trt_block.py`: the block, its ONNX export, both engines, the checks and the timing (23bb8ab, with fixes 30c2210 and 45c6979 before the timed run)
 - [x] both engines built with no parser error — `results/locked/trt-block-build.json`
 - [ ] TESTING 13 passes on the L4: T13.5 and T13.6 fail. The block engine's RMS error is 2.72 times PyTorch's fp16 error (limit 2), and the attention engine is outside SPEC 5's tolerance (`results/locked/trt-block.json`), so the TensorRT rows are written with `checked: false`, as SPEC 15's stop line says
+- [ ] T13.5 and T13.6 split into kernel screens that must pass and accuracy checks marked `xfail(strict=True)` (2026-12-13, 79773d6): run on the L4 with the engines, with `scripts/planted.sh trt-block-runner-falls-back` and the two records; not run yet (LOG)
 - [x] all rows timed under the locked clock with their trace — `results/locked/trt-block.json`, `gpu-trace-trt-block.json` (T7.4, T7.7, T13.7)
 - [x] the three planted bugs of TESTING 11 for the block caught — `results/planted.txt`
 - [x] README table and section, INFERENCE notes
