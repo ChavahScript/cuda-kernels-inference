@@ -520,6 +520,38 @@ def test_trtllm_label_follows_each_checkpoint(tmp_path):
     assert len(fp8_lines) == 3 and not any("(not completed)" in ln for ln in fp8_lines)
 
 
+def test_trtllm_file_cell_names_the_record(tmp_path):
+    """T14.6: a TensorRT-LLM checkpoint that did not complete has no Q1 file; its File cell names
+    trtllm.json, which records why. A checkpoint that ran names its own Q1 files."""
+    root = tmp_path / NEMO
+    root.mkdir(parents=True)
+    record = {
+        "status": "not completed",
+        "checkpoints": {
+            "nemotron-bf16": {"status": "not completed"},
+            "nemotron-fp8": {"status": "completed"},
+        },
+    }
+    (root / "trtllm.json").write_text(json.dumps(record))
+    _verdict(tmp_path, passed=True)
+    _q1_pair(tmp_path, "trtllm", "nemotron-fp8")
+    table = results.build_table(tmp_path)
+    for level in (1, 8, 32):
+        bf16 = _line(table, f"| TensorRT-LLM 1.3.0, BF16 (not completed) | {level} |")
+        assert bf16[9] == "`trtllm.json`"
+        fp8 = _line(table, f"| TensorRT-LLM 1.3.0, FP8 (NVIDIA's checkpoint) | {level} |")
+        assert fp8[9] == "`q1-trtllm-nemotron-fp8-*.json`"
+    # SPEC 16's first case: a record with one status and no Q1 file names the record in both.
+    alone = tmp_path / "alone"
+    (alone / NEMO).mkdir(parents=True)
+    (alone / NEMO / "trtllm.json").write_text(json.dumps({"status": "not completed"}))
+    for label in ("BF16", "FP8 (NVIDIA's checkpoint)"):
+        cells = _line(
+            results.build_table(alone), f"| TensorRT-LLM 1.3.0, {label} (not completed) | 1 |"
+        )
+        assert cells[9] == "`trtllm.json`"
+
+
 def test_q2_rows(tmp_path):
     """T14.6: items right of 1319, accuracy, answers cut at 2048 tokens, drop and verdict."""
     root = tmp_path / NEMO
