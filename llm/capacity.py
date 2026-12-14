@@ -56,7 +56,9 @@ def bytes_per_request(config: dict, tokens: int) -> int:
 
 _LOG = {
     "weights_gib": re.compile(r"Model loading took ([0-9.]+) GiB memory"),
-    "kv_cache_gib": re.compile(r"Available KV cache memory: ([0-9.]+) GiB"),
+    "kv_cache_profiled_gib": re.compile(r"Available KV cache memory: ([0-9.]+) GiB"),
+    # SPEC 16, amendment of 2026-12-13: the pool committed after warm-up.
+    "committed": re.compile(r"Extended KV cache to ([0-9]+) blocks \(([0-9.]+) GiB\)"),
     "capacity": re.compile(
         r"KV cache size: ([0-9,]+) tokens, Maximum concurrency for ([0-9,]+) tokens per request: "
         r"([0-9.]+)x"
@@ -65,15 +67,18 @@ _LOG = {
 
 
 def parse_vllm_log(text: str) -> dict:
-    """The four figures of SPEC 16 from a vLLM 0.35.0 server log (the first of each line)."""
+    """The figures of SPEC 16 from a vLLM 0.35.0 server log (the first of each line); the pool
+    `kv_cache_gib` is the one committed after warm-up (SPEC 16, amendment of 2026-12-13)."""
     found = {key: pattern.search(text) for key, pattern in _LOG.items()}
     missing = [key for key, match in found.items() if match is None]
     if missing:
         raise ValueError(f"vLLM log lines not found: {missing}")
-    cap = found["capacity"]
+    cap, committed = found["capacity"], found["committed"]
     return {
         "weights_gib": float(found["weights_gib"].group(1)),
-        "kv_cache_gib": float(found["kv_cache_gib"].group(1)),
+        "kv_cache_profiled_gib": float(found["kv_cache_profiled_gib"].group(1)),
+        "kv_cache_blocks": int(committed.group(1)),
+        "kv_cache_gib": float(committed.group(2)),
         "kv_cache_tokens": int(cap.group(1).replace(",", "")),
         "max_model_len": int(cap.group(2).replace(",", "")),
         "max_concurrency": float(cap.group(3)),
