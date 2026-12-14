@@ -1,0 +1,1682 @@
+{
+ "meta": {
+  "command": "/home/ubuntu/work/nemotron/llm/run.py q3 --model nemotron-bf16 --length 16384 --log results/nemotron/logs/q3-nemotron-bf16-real-16384.log --out results/nemotron/q3-nemotron-bf16-real-16384.json --real --dummy results/nemotron/q3-nemotron-bf16-16384.json",
+  "git": "89fc0a9",
+  "date": "2026-12-14T06:33:12Z",
+  "gpu": "NVIDIA L4",
+  "driver": "620.70.06",
+  "vllm": "0.35.0",
+  "tensorrt_llm": null,
+  "torch": "2.14.0",
+  "transformers": "5.25.1",
+  "model": "nemotron-bf16",
+  "repository": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+  "revision": "6533e8de2c68e4536bf7c411d7a3ce5734111476",
+  "precision": "bf16",
+  "directory": "models/llm/nemotron-nano-9b-v2",
+  "server_command": "vllm serve models/llm/nemotron-nano-9b-v2 --served-model-name nemotron-bf16 --dtype bfloat16 --max-num-seqs 64 --max-num-batched-tokens 2048 --gpu-memory-utilization 0.90 --disable-prefix-caching --generation-config vllm --seed 0 --host 127.0.0.1 --port 8000 --max-model-len 17408 --mamba-ssm-cache-dtype float32",
+  "clocks_before": "2040 MHz, 6251 MHz, 46.56, 29.29 W",
+  "clock_events_before": "4629346288 us, 0 us, 0 us, 0 us",
+  "engine": "vllm",
+  "clocks": "stock",
+  "weights": "real",
+  "clocks_after": "1500 MHz, 6251 MHz, 62.56, 72.13 W",
+  "clock_events_after": "4694676876 us, 0 us, 0 us, 0 us"
+ },
+ "model": "nemotron-bf16",
+ "prompt_tokens": 1024,
+ "output_tokens": 16384,
+ "config": {
+  "architectures": [
+   "NemotronHForCausalLM"
+  ],
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "auto_map": {
+   "AutoConfig": "configuration_nemotron_h.NemotronHConfig",
+   "AutoModelForCausalLM": "modeling_nemotron_h.NemotronHForCausalLM"
+  },
+  "bos_token_id": 1,
+  "chunk_size": 128,
+  "conv_kernel": 4,
+  "eos_token_id": 12,
+  "head_dim": 128,
+  "hidden_dropout": 0.0,
+  "hidden_size": 4480,
+  "hybrid_override_pattern": "M-M-M-MM-M-M-M*-M-M-M*-M-M-M-M*-M-M-M-M*-M-MM-M-M-M-M-M-",
+  "initializer_range": 0.02,
+  "intermediate_size": 15680,
+  "layer_norm_epsilon": 1e-05,
+  "mamba_head_dim": 80,
+  "mamba_hidden_act": "silu",
+  "mamba_num_groups": 8,
+  "mamba_num_heads": 128,
+  "mamba_proj_bias": false,
+  "mamba_state_dim": 128,
+  "max_position_embeddings": 131072,
+  "mlp_bias": false,
+  "mlp_hidden_act": "relu2",
+  "model_type": "nemotron_h",
+  "n_groups": 8,
+  "num_attention_heads": 40,
+  "num_hidden_layers": 56,
+  "num_key_value_heads": 8,
+  "num_logits_to_keep": 1,
+  "num_query_groups": 8,
+  "pad_token_id": 0,
+  "rescale_prenorm_residual": true,
+  "residual_in_fp32": false,
+  "rms_norm_eps": 1e-05,
+  "sliding_window": null,
+  "ssm_state_size": 128,
+  "tie_word_embeddings": false,
+  "time_step_floor": 0.0001,
+  "time_step_max": 0.1,
+  "time_step_min": 0.001,
+  "time_step_rank": 256,
+  "torch_dtype": "bfloat16",
+  "transformers_version": "4.51.3",
+  "use_bias": false,
+  "use_cache": true,
+  "use_conv_bias": true,
+  "use_mamba_kernels": true,
+  "vocab_size": 131072
+ },
+ "log": {
+  "weights_gib": 16.58,
+  "kv_cache_profiled_gib": 2.83,
+  "kv_cache_blocks": 109,
+  "kv_cache_gib": 2.24,
+  "kv_cache_tokens": 94873,
+  "max_model_len": 17408,
+  "max_concurrency": 5.45
+ },
+ "capacity": 5,
+ "bytes_per_request_config": 428761088,
+ "bytes_per_request_vllm": 441317740.50642204,
+ "gpu_memory_used_mib": "19810 MiB, 23034 MiB",
+ "verified": false,
+ "check_c": {
+  "requests": 5,
+  "samples": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 0.028
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 0.284
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 0.54
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 0.795
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 1.051
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 1.307
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 1.562
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 1.817
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 2.073
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 2.329
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 2.584
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 2.84
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 3.096
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 3.351
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 3.607
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 3.863
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 4.119
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 4.375
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 4.631
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 4.886
+   },
+   {
+    "running": 1,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 5.142
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 5.398
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 5.653
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 5.911
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 6.17
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 6.427
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 6.686
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 6.944
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 7.202
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 7.461
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 7.72
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 7.98
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 8.238
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 8.496
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 8.754
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 9.012
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 9.271
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 9.529
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 9.786
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 10.045
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 10.303
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 10.561
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 10.819
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 11.077
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 11.335
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 11.592
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 11.848
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 12.104
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 12.36
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 12.615
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 12.871
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 13.129
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 13.389
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 13.647
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 13.904
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 14.163
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 14.422
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 14.679
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 14.938
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 15.196
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 15.455
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 15.713
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 15.97
+   },
+   {
+    "running": 2,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 16.229
+   },
+   {
+    "running": 2,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 16.488
+   },
+   {
+    "running": 2,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 16.747
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 17.005
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 17.263
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 17.523
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 17.781
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 18.039
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 18.297
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 18.556
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 18.815
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 19.073
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 19.331
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 19.591
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 19.849
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 20.109
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 20.367
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 20.625
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 20.884
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 21.143
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 21.401
+   },
+   {
+    "running": 2,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 21.659
+   },
+   {
+    "running": 2,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 21.918
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 22.177
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 22.435
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 22.694
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 22.954
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 23.212
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 23.47
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 23.728
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 23.986
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 24.245
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 24.504
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 24.761
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 25.019
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 25.278
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 25.537
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 25.795
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 26.054
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 26.313
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 26.571
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 26.829
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 27.087
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 27.346
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 27.606
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 27.864
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 28.123
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 28.381
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 28.64
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 28.898
+   },
+   {
+    "running": 1,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 29.156
+   },
+   {
+    "running": 1,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 29.414
+   }
+  ],
+  "preemptions_before": 0,
+  "preemptions_after": 0,
+  "statuses": [
+   200,
+   200,
+   200,
+   200,
+   200
+  ],
+  "completion_tokens": [
+   16,
+   16,
+   16,
+   16,
+   16
+  ],
+  "outputs_ok": true,
+  "passed": false,
+  "max_running": 3,
+  "preempted": false
+ },
+ "check_c_plus_1": {
+  "requests": 6,
+  "samples": [
+   {
+    "running": 0,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 0.031
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 0.289
+   },
+   {
+    "running": 0,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 0.547
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 0.806
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 1.064
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 1.324
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 1.582
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 1.84
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 2.098
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 2.357
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 2.615
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 2.874
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 3.133
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 3.391
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 3.649
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 3.908
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 4.166
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 4.425
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 4.685
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 4.943
+   },
+   {
+    "running": 1,
+    "waiting": 5,
+    "preemptions": 0,
+    "t_s": 5.202
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 5.461
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 5.719
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 5.977
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 6.236
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 6.494
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 6.754
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 7.012
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 7.27
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 7.529
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 7.788
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 8.048
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 8.306
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 8.564
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 8.824
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 9.082
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 9.341
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 9.599
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 9.857
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 10.117
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 10.374
+   },
+   {
+    "running": 2,
+    "waiting": 4,
+    "preemptions": 0,
+    "t_s": 10.632
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 10.892
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 11.15
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 11.408
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 11.666
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 11.924
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 12.183
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 12.441
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 12.7
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 12.959
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 13.215
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 13.47
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 13.726
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 13.982
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 14.241
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 14.497
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 14.753
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 15.009
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 15.265
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 15.524
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 15.782
+   },
+   {
+    "running": 3,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 16.04
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 16.299
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 16.557
+   },
+   {
+    "running": 2,
+    "waiting": 3,
+    "preemptions": 0,
+    "t_s": 16.815
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 17.074
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 17.332
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 17.592
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 17.848
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 18.104
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 18.36
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 18.615
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 18.871
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 19.127
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 19.383
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 19.639
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 19.895
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 20.151
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 20.406
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 20.662
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 20.917
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 21.173
+   },
+   {
+    "running": 3,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 21.429
+   },
+   {
+    "running": 2,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 21.684
+   },
+   {
+    "running": 2,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 21.94
+   },
+   {
+    "running": 2,
+    "waiting": 2,
+    "preemptions": 0,
+    "t_s": 22.195
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 22.455
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 22.713
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 22.972
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 23.232
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 23.49
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 23.746
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 24.001
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 24.257
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 24.513
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 24.769
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 25.025
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 25.281
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 25.536
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 25.792
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 26.048
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 26.303
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 26.559
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 26.814
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 27.07
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 27.325
+   },
+   {
+    "running": 3,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 27.581
+   },
+   {
+    "running": 2,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 27.837
+   },
+   {
+    "running": 2,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 28.093
+   },
+   {
+    "running": 2,
+    "waiting": 1,
+    "preemptions": 0,
+    "t_s": 28.349
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 28.605
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 28.861
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 29.116
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 29.372
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 29.627
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 29.883
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 30.139
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 30.394
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 30.65
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 30.906
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 31.161
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 31.417
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 31.673
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 31.929
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 32.184
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 32.44
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 32.696
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 32.951
+   },
+   {
+    "running": 3,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 33.207
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 33.463
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 33.719
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 33.975
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 34.231
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 34.487
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 34.743
+   },
+   {
+    "running": 2,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 34.998
+   },
+   {
+    "running": 1,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 35.254
+   },
+   {
+    "running": 1,
+    "waiting": 0,
+    "preemptions": 0,
+    "t_s": 35.509
+   }
+  ],
+  "preemptions_before": 0,
+  "preemptions_after": 0,
+  "statuses": [
+   200,
+   200,
+   200,
+   200,
+   200,
+   200
+  ],
+  "completion_tokens": [
+   16,
+   16,
+   16,
+   16,
+   16,
+   16
+  ],
+  "outputs_ok": true,
+  "shown": true,
+  "max_running": 3,
+  "preempted": false
+ },
+ "control": {
+  "passed": false,
+  "pool_ratio": 1.1851851851851853,
+  "capacity_dummy": 4,
+  "capacity_real": 5,
+  "dummy_file": "q3-nemotron-bf16-16384.json"
+ }
+}

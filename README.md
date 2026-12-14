@@ -114,12 +114,12 @@ One NVIDIA L4 (24 GB), CUDA 13, kernels compiled for `sm_89` (since 2026-12-07: 
 
 | Q3 cache memory, tokens (prompt + output) | Nemotron Nano 2 BF16, per request | Nemotron: requests that fit | Qwen3-8B BF16, per request | Qwen3-8B: requests that fit | Files |
 |---|---|---|---|---|---|
-| 1024 + 1024 | [X] | [X] | [X] | [X] | `q3-*-1024.json` |
-| 1024 + 2048 | [X] | [X] | [X] | [X] | `q3-*-2048.json` |
-| 1024 + 4096 | [X] | [X] | [X] | [X] | `q3-*-4096.json` |
-| 1024 + 8192 | [X] | [X] | [X] | [X] | `q3-*-8192.json` |
-| 1024 + 16384 | [X] | [X] | [X] | [X] | `q3-*-16384.json` |
-| Control: Nemotron with its real weights, 1024 + 16384 | [X] |  |  |  | `q3-nemotron-bf16-real-16384.json` |
+| 1024 + 1024 | 168.9 MiB (vLLM 189.4 MiB) | 10, verified | 288.0 MiB (vLLM 287.7 MiB) | 11, not verified | `q3-*-1024.json` |
+| 1024 + 2048 | 184.9 MiB (vLLM 210.4 MiB) | 9, verified | 432.0 MiB (vLLM 431.7 MiB) | 7, verified | `q3-*-2048.json` |
+| 1024 + 4096 | 216.9 MiB (vLLM 231.5 MiB) | 8, verified | 720.0 MiB (vLLM 719.1 MiB) | 4, verified | `q3-*-4096.json` |
+| 1024 + 8192 | 280.9 MiB (vLLM 294.6 MiB) | 6, not verified | 1296.0 MiB (vLLM 1296.8 MiB) | 2, verified | `q3-*-8192.json` |
+| 1024 + 16384 | 408.9 MiB (vLLM 420.7 MiB) | 4, not verified | 2448.0 MiB (vLLM 2452.8 MiB) | 1, verified | `q3-*-16384.json` |
+| Control: Nemotron with its real weights, 1024 + 16384 | fails |  |  |  | `q3-nemotron-bf16-real-16384.json` |
 <!-- results:end -->
 
 **Native `sm_89` build** ([SPEC 12, amendment of 2026-12-07](docs/SPEC.md#amendment-of-2026-12-07-the-sm_89-build-and-the-runs-before-and-after-it)). Until 2026-12-07 every kernel ran as `compute_75` PTX that the driver compiled for the L4 when a program loaded: `CMakeLists.txt` set the architecture after `project()`, where CMake had already taken nvcc's default. A CTest check, `test_build_arch` (TESTING T10.4), now lists the machine code in every CUDA target with cuobjdump. It failed on the old build (only `sm_75` cubins and PTX, in all 17 files) and passes on the fixed one (`results/build-arch.txt`). CTest, pytest and the sanitizers gave the same results with both builds, and the planted bugs the same verdicts (17 of 17 caught; the racy `gemm-v2-no-sync` failed 13 checks instead of 15). Then every benchmark ran again with the same commands. With the clocks locked, the 115 rows timed in both runs moved by -0.54 to +0.52 % for this repository's kernels and by -1.16 to +0.43 % for the rows that run none of its code (cuBLAS, PyTorch, TensorRT, `cudaMemcpy`), so at 810 MHz no kernel changed by more than the run-to-run drift, and the native `sm_89` code ran as fast as the driver's compilation of the old PTX (`results/locked-sm89/` against `results/locked/`). Unlocked, every compute-bound reference row was faster in the second run (cuBLAS and PyTorch SDPA by 1.23 to 6.05 %), this repository's GEMMs and attention kernels moved by -3.75 to +6.75 %, and the memory-bound rows by at most 1.23 % (`results/unlocked-sm89/` against `results/unlocked/`). That is consistent with the spread between two runs under the power limit; the locked pair is what shows no effect of the build. The parts of the transformer block have the same largest errors to the last digit with both builds. The table reads the `sm_89` runs; the `compute_75` runs are kept as they were.
