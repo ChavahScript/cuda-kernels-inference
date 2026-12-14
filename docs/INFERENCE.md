@@ -142,7 +142,7 @@ uv sync --group dev --group gpu --group trt
 flock /tmp/gpu-timing.lock uv run --group gpu --group trt python bench/trt_block.py build --out results/locked/trt-block-build.json
 scripts/gpu_trace.sh results/locked/gpu-trace-trt-block.csv flock /tmp/gpu-timing.lock uv run --group gpu --group trt python bench/trt_block.py run --out results/locked/trt-block.json
 python3 scripts/gpu_trace.py summary results/locked/gpu-trace-trt-block.csv --out results/locked/gpu-trace-trt-block.json
-uv run --group gpu --group trt pytest -q tests/py/test_trt_block.py   # T13.5, T13.6: screens pass, accuracy xfails (the finding above)
+uv run --group gpu --group trt pytest -q -rfEx tests/py/test_trt_block.py   # CHECK: not yet run since the split of 2026-12-13; expected: the T13.5 and T13.6 screens pass, their accuracy checks xfail (the finding above)
 # second block engine (SPEC 15, amendment of 2026-12-13), clocks locked, files in results/locked-sm89/
 flock /tmp/gpu-timing.lock uv run --group gpu --group trt python bench/trt_block.py build-f32acc --out results/locked-sm89/trt-block-f32acc-build.json
 scripts/gpu_trace.sh results/locked-sm89/gpu-trace-trt-block-f32acc.csv flock /tmp/gpu-timing.lock uv run --group gpu --group trt python bench/trt_block.py run-f32acc --out results/locked-sm89/trt-block-f32acc.json
