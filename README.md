@@ -99,9 +99,9 @@ One NVIDIA L4 (24 GB), CUDA 13, kernels compiled for `sm_89` (since 2026-12-07: 
 | vLLM 0.35.0, FP8 (NVIDIA's checkpoint) | 1 | 294.3 | 22.1 | 22.6 | 239.6 | 23.4 | 23.9 | 1 | `q1-vllm-nemotron-fp8-*.json` |
 | vLLM 0.35.0, FP8 (NVIDIA's checkpoint) | 8 | 1438.9 | 129.0 | 17.7 | 1224.0 | 137.3 | 18.7 | 8 | `q1-vllm-nemotron-fp8-*.json` |
 | vLLM 0.35.0, FP8 (NVIDIA's checkpoint) | 32 | 2135.9 | 262.6 | 8.8 | 1854.5 | 280.3 | 9.4 | 32 | `q1-vllm-nemotron-fp8-*.json` |
-| TensorRT-LLM 1.3.0, BF16 (not completed) | 1 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `q1-trtllm-nemotron-bf16-*.json` |
-| TensorRT-LLM 1.3.0, BF16 (not completed) | 8 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `q1-trtllm-nemotron-bf16-*.json` |
-| TensorRT-LLM 1.3.0, BF16 (not completed) | 32 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `q1-trtllm-nemotron-bf16-*.json` |
+| TensorRT-LLM 1.3.0, BF16 (not completed) | 1 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `trtllm.json` |
+| TensorRT-LLM 1.3.0, BF16 (not completed) | 8 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `trtllm.json` |
+| TensorRT-LLM 1.3.0, BF16 (not completed) | 32 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `trtllm.json` |
 | TensorRT-LLM 1.3.0, FP8 (NVIDIA's checkpoint) | 1 | 250.7 | 25.1 | 25.7 | 227.9 | 25.9 | 26.4 | [X] | `q1-trtllm-nemotron-fp8-*.json` |
 | TensorRT-LLM 1.3.0, FP8 (NVIDIA's checkpoint) | 8 | 845.0 | 135.0 | 17.9 | 728.8 | 141.7 | 18.7 | [X] | `q1-trtllm-nemotron-fp8-*.json` |
 | TensorRT-LLM 1.3.0, FP8 (NVIDIA's checkpoint) | 32 | 948.9 | 272.8 | 8.9 | 832.7 | 288.6 | 9.4 | [X] | `q1-trtllm-nemotron-fp8-*.json` |

@@ -463,8 +463,10 @@ def _q1_lines(results: Path) -> list[str]:
             shown = False
             if verdict is not None:
                 label += " (FP8 outside Q2's limit: not shown)"
+        files = f"`{stem}-*.json`"
         if engine == "trtllm" and _trtllm_not_completed(trtllm, checkpoint):
             label += " (not completed)"
+            files = "`trtllm.json`"  # no Q1 file; the record says what failed (SPEC 16)
         for level in Q1_LEVELS:
             cells = []
             for data in (locked, stock):
@@ -472,7 +474,7 @@ def _q1_lines(results: Path) -> list[str]:
                 cells += [_fmt((row or {}).get(field), spec) for field, spec in Q1_FIELDS]
             row = _q1_level(locked, level) if shown else None
             cells.append(_fmt((row or {}).get("max_running"), "d"))
-            out.append(f"| {label} | {level} | {' | '.join(cells)} | `{stem}-*.json` |")
+            out.append(f"| {label} | {level} | {' | '.join(cells)} | {files} |")
     return out
 
 
