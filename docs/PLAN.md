@@ -137,7 +137,7 @@ The owner's decision of 2026-12-13: serve NVIDIA's open Nemotron Nano 2 (9B) on 
 - [x] Q1 with vLLM, BF16 and FP8, clocks locked and stock — `results/nemotron/q1-vllm-*.json` (T14.7): every level checked, both locked runs held 810 and 6251 MHz
 - [x] Q2, BF16 and FP8, and the verdict against the limit of 26 items — `results/nemotron/q2-*.json`: 1208 and 1204 of 1319, FP8 passes
 - [x] Q3, both models at five lengths, the checks of C and the control — `results/nemotron/q3-*.json`: 7 of 10 counts verified, the control fails (INFERENCE)
-- [x] TensorRT-LLM in its box of 45 minutes: rows or `results/nemotron/trtllm.json`: BF16 did not start, FP8 ran Q1
+- [x] TensorRT-LLM in its box of 45 minutes: rows or `results/nemotron/trtllm.json`: BF16 did not start, FP8 ran Q1. The box was counted in active minutes (the install and the two sessions, at most 21.4 of 45; about 2 h 4 min of clock time from the install to the end of the FP8 session), and the install (04:51, during the BF16 session's Q2) and the session script's TensorRT-LLM mode (30d253f) came before the FP8 session and Q3, not after the vLLM runs as SPEC 16 says; the servers ran after Q3 (INFERENCE, LOG)
 - [x] the BF16 repeat of Q2, if the GPU time allows: 1208 again, 14 verdicts changed (`results/nemotron/q2-repeat.json`)
 - [x] README tables through `scripts/results.py`, INFERENCE, LOG
 - [x] clocks reset at the end of every session (`results/nemotron/clock-lock.txt`; the Q3 session's two reset lines were lost on the host, LOG)
