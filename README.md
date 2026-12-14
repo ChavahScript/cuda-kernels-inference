@@ -96,9 +96,9 @@ One NVIDIA L4 (24 GB), CUDA 13, kernels compiled for `sm_89` (since 2026-12-07: 
 | vLLM 0.35.0, BF16 | 1 | 430.9 | 14.2 | 14.4 | 357.4 | 14.7 | 15.0 | 1 | `q1-vllm-nemotron-bf16-*.json` |
 | vLLM 0.35.0, BF16 | 8 | 2129.4 | 87.9 | 12.1 | 1756.5 | 91.3 | 12.4 | 8 | `q1-vllm-nemotron-bf16-*.json` |
 | vLLM 0.35.0, BF16 | 32 | 51715.4 | 107.6 | 10.4 | 49391.9 | 112.5 | 10.8 | 11 | `q1-vllm-nemotron-bf16-*.json` |
-| vLLM 0.35.0, FP8 (NVIDIA's checkpoint) | 1 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `q1-vllm-nemotron-fp8-*.json` |
-| vLLM 0.35.0, FP8 (NVIDIA's checkpoint) | 8 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `q1-vllm-nemotron-fp8-*.json` |
-| vLLM 0.35.0, FP8 (NVIDIA's checkpoint) | 32 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `q1-vllm-nemotron-fp8-*.json` |
+| vLLM 0.35.0, FP8 (NVIDIA's checkpoint) | 1 | 294.3 | 22.1 | 22.6 | 239.6 | 23.4 | 23.9 | 1 | `q1-vllm-nemotron-fp8-*.json` |
+| vLLM 0.35.0, FP8 (NVIDIA's checkpoint) | 8 | 1438.9 | 129.0 | 17.7 | 1224.0 | 137.3 | 18.7 | 8 | `q1-vllm-nemotron-fp8-*.json` |
+| vLLM 0.35.0, FP8 (NVIDIA's checkpoint) | 32 | 2135.9 | 262.6 | 8.8 | 1854.5 | 280.3 | 9.4 | 32 | `q1-vllm-nemotron-fp8-*.json` |
 | TensorRT-LLM 1.3.0, BF16 | 1 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `q1-trtllm-nemotron-bf16-*.json` |
 | TensorRT-LLM 1.3.0, BF16 | 8 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `q1-trtllm-nemotron-bf16-*.json` |
 | TensorRT-LLM 1.3.0, BF16 | 32 | [X] | [X] | [X] | [X] | [X] | [X] | [X] | `q1-trtllm-nemotron-bf16-*.json` |
@@ -109,7 +109,7 @@ One NVIDIA L4 (24 GB), CUDA 13, kernels compiled for `sm_89` (since 2026-12-07: 
 | Nemotron Nano 2, Q2: GSM8K test, greedy, reasoning off | Right | Accuracy | Cut at 2048 tokens | Drop against BF16 | Verdict | File |
 |---|---|---|---|---|---|---|
 | BF16 | 1208 of 1319 | 91.58 % | 0 |  | reference | `q2-nemotron-bf16.json` |
-| FP8 (NVIDIA's checkpoint) | [X] | [X] | [X] | [X] | [X] | `q2-nemotron-fp8.json` |
+| FP8 (NVIDIA's checkpoint) | 1204 of 1319 | 91.28 % | 0 | 4 items (0.30 points), limit 26 | passes | `q2-nemotron-fp8.json` |
 | BF16, repeat | [X] | [X] | [X] | [X] | [X] | `q2-nemotron-bf16-repeat.json` |
 
 | Q3 cache memory, tokens (prompt + output) | Nemotron Nano 2 BF16, per request | Nemotron: requests that fit | Qwen3-8B BF16, per request | Qwen3-8B: requests that fit | Files |

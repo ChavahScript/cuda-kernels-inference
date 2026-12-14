@@ -1,0 +1,21 @@
+{
+  "items": 1319,
+  "bf16_correct": 1208,
+  "fp8_correct": 1204,
+  "both": 1184,
+  "bf16_only": 24,
+  "fp8_only": 20,
+  "neither": 91,
+  "drop_items": 4,
+  "drop_pct": 0.3032600454890068,
+  "limit_items": 26,
+  "ci95_pct": [
+    -0.6822878621919847,
+    1.2888079531699983
+  ],
+  "passed": true,
+  "files": [
+    "q2-nemotron-bf16.json",
+    "q2-nemotron-fp8.json"
+  ]
+}
