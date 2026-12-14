@@ -282,7 +282,7 @@ Every result file is JSON with a `meta` object: `command` (the exact command lin
 | `results/locked/clock-lock.txt` | the lock commands of section 6, the choice of `F` (`scripts/gpu_trace.py choose`) and nvidia-smi's replies | 6, amendment |
 | `results/locked/probe-<F>/` | `scripts/gpu_trace.sh results/locked/probe-<F>/gpu-trace.csv` around `bench_gemm` and `bench/attention_torch.py`, each with `--out` in that folder | 6, amendment |
 | `results/tests-cuda.txt` | `ctest --test-dir build --output-on-failure 2>&1 \| sed "s\|$PWD\|<repo>\|g" \| tail -n 40 > results/tests-cuda.txt` | TESTING |
-| `results/tests-python.txt` | `uv run pytest -q 2>&1 \| sed "s\|$PWD\|<repo>\|g" \| tail -n 40 > results/tests-python.txt` | TESTING |
+| `results/tests-python.txt` | `uv run pytest -q -rx 2>&1 \| sed "s\|$PWD\|<repo>\|g" \| tail -n 40 > results/tests-python.txt` (`-rx` since 2026-12-13: the summary lists each expected failure with the figures its test measured, TESTING 13) | TESTING |
 | `results/sanitizer.txt` | `scripts/sanitize.sh > results/sanitizer.txt` | TESTING 6 |
 | `results/ncu/<kernel>-<version>.csv`, `results/ncu/summary.json` | `flock … scripts/profile.sh` | 8 |
 | `results/locked/softmax-long.json` | `flock /tmp/gpu-timing.lock build/bench/bench_softmax_long --out results/locked/softmax-long.json`, clocks locked (section 6) | 14 |
