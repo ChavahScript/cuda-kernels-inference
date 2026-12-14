@@ -89,6 +89,9 @@ def base_meta(name: str) -> dict:
         "precision": precision,
         "directory": str(MODELS_DIR / directory),
         "server_command": os.environ.get("CK_SERVER_COMMAND", "unknown"),
+        # the server's engine and version, read in the server's environment (llm/session.sh); the
+        # versions above are the client's, which runs in vLLM's environment for both engines
+        "engine_version": os.environ.get("CK_ENGINE_VERSION", "unknown"),
         "clocks_before": shell(CLOCK_QUERY),
         "clock_events_before": shell(CLOCK_EVENT_QUERY),
     }

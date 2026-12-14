@@ -81,6 +81,8 @@ start_vllm() {
     --max-num-seqs 64 --max-num-batched-tokens 2048 --gpu-memory-utilization 0.90
     --disable-prefix-caching --generation-config vllm --seed 0 --host 127.0.0.1 --port 8000 "$@")
   export CK_SERVER_COMMAND="${cmd[*]}"
+  CK_ENGINE_VERSION="vllm $("$py" -c 'import importlib.metadata as m; print(m.version("vllm"))')"
+  export CK_ENGINE_VERSION
   echo "$(date -u +%FT%TZ) ${cmd[*]}" > "$out/logs/$logname.log"
   "${cmd[@]}" >> "$out/logs/$logname.log" 2>&1 &
   server_pid=$!
@@ -106,7 +108,9 @@ start_trtllm() {
   local cmd=("$tvenv/bin/trtllm-serve" serve "$(dir_of "$model")" --backend pytorch
     --served_model_name "$model" --host 127.0.0.1 --port 8000 --max_batch_size 64 --max_num_tokens 2048 --max_seq_len 4096
     --kv_cache_free_gpu_memory_fraction 0.90 --config "$yaml")
-  export CK_SERVER_COMMAND="${cmd[*]} (config: $(tr '\n' ' ' < "$yaml"))"
+  CK_SERVER_COMMAND="${cmd[*]} (config: $(tr '\n' ' ' < "$yaml"))"
+  CK_ENGINE_VERSION="tensorrt_llm $("$tvenv/bin/python" -c 'import importlib.metadata as m; print(m.version("tensorrt_llm"))')"
+  export CK_SERVER_COMMAND CK_ENGINE_VERSION
   echo "$(date -u +%FT%TZ) $CK_SERVER_COMMAND" > "$out/logs/$logname.log"
   PATH="$tvenv/bin:$PATH" "${cmd[@]}" >> "$out/logs/$logname.log" 2>&1 &
   server_pid=$!
